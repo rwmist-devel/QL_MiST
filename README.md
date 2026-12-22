@@ -41,6 +41,19 @@ In the root of the SD card:
 | `QL.R02` | Optional: the ROM of the "MiSTer Gold Card", for the 4 MB mode. It is in `releases/` |
 | `QL.HD1`, `QL.HD2`, `QL.HD3` | Optional: floppy images that are mounted by themselves in FLP1, FLP2 and FLP3 |
 
+### Getting `QL.R01`
+
+The ROM of the Trump Card is copyrighted and is not in this repository. Dilwyn Jones keeps a copy
+in his QL pages:
+
+1. Open <https://dilwyn.theqlforum.com/qlrom/index.html> and download `tc219.zip`, in the list of
+   ROMs of disk interfaces.
+2. Extract `tc219_bin` (32,768 bytes, MD5 `5b293218f719cfeef34c51dd6be77ba5`).
+3. Rename it to `QL.R01`, with no other extension, and copy it to the root of the SD, next to `QL.ROM`.
+4. Load the core. "Miracle Systems V2.19" and "Trump Card 896K RAM" appear at the top of the screen.
+   If "No floppies: QL.R01 is missing" appears, choose the file with *Load Trump Card ROM* in the
+   menu: firmwares older than September 2022 do not load it by themselves.
+
 `QL.ROM` and `QL.R01` can be loaded from the menu too. The automatic load of `QL.R01` needs a firmware
 of September 2022 or later. A `QL.ROM` of 96 KB works with any of them: the 64 KB of the system (with zeros from 48 KB on
 if there is no cartridge ROM) followed by the 32 KB of the Trump Card.
