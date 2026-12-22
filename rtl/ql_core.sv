@@ -34,6 +34,8 @@ module ql_core
 	input             opt_trump_off,
 	input             opt_oscard,
 	input             opt_wprot,
+	input             opt_qs_off,
+	input             opt_qs_2mhz,
 	input             mdv_reverse,
 	input             mdv_eject,
 
@@ -73,6 +75,8 @@ module ql_core
 	output            video_hb,
 	output            video_vb,
 	output            audio,
+	output            qs_active,
+	output      [7:0] ay_a, ay_b, ay_c,
 	output            led
 );
 
@@ -117,9 +121,10 @@ wire       f_trump = (fidx == 6'd1) || (fidx == 6'd0 && fpart == 2'd1);
 wire       f_gc    = (fidx == 6'd2) || (fidx == 6'd0 && fpart == 2'd2);
 wire       f_mdv1  = (fidx == 6'd3);
 wire       f_mdv2  = (fidx == 6'd4);
-wire       f_rom   = f_os || f_trump || f_gc;
+wire       f_qs    = (fidx == 6'd6);
+wire       f_rom   = f_os || f_trump || f_gc || f_qs;
 
-reg os_loaded = 1'b0, os_ext = 1'b0, trump_loaded = 1'b0, gc_loaded = 1'b0;
+reg os_loaded = 1'b0, os_ext = 1'b0, trump_loaded = 1'b0, gc_loaded = 1'b0, qs_loaded = 1'b0;
 always @(posedge clk) if (ioctl_wr) begin
 	if (f_os) begin
 		os_loaded <= 1'b1;
@@ -127,6 +132,7 @@ always @(posedge clk) if (ioctl_wr) begin
 		if (ioctl_addr == 25'h00C000) os_ext <= 1'b1;   // there is a ROM in the ROM port
 	end
 	if (f_trump) trump_loaded <= 1'b1;
+	if (f_qs)    qs_loaded    <= 1'b1;
 	// a QL.ROM of 96 KB brings the ROM of the Trump Card after the first 64 KB
 	if (f_os && ioctl_addr == 25'h010000) trump_loaded <= 1'b1;
 	if (f_gc)    gc_loaded    <= 1'b1;
@@ -144,12 +150,15 @@ always @(posedge clk) begin
 	reset <= (reset_cnt != 12'd0);
 end
 
-reg ram_128, ram_512, ram_768, ram_4m, gc_en, tc_en, os_en, note_en;
+reg ram_128, ram_512, ram_768, ram_4m, gc_en, tc_en, os_en, note_en, qs_en;
+wire qs_on = qs_loaded && !opt_qs_off && !(opt_ram == 2'd3 && gc_loaded);
 wire tc_on = trump_loaded && !opt_trump_off;       // the card always brings its RAM
 always @(posedge clk) if (reset) begin
-	ram_512 <= (opt_ram == 2'd1);
+	qs_en   <= qs_on;
+	// the QSound is at $C0000: the RAM ends there, 640K
+	ram_512 <= (opt_ram == 2'd1) || (qs_on && (opt_ram != 2'd2 || tc_on));
 	ram_128 <= (opt_ram == 2'd2) && !tc_on;
-	ram_768 <= (opt_ram == 2'd0) || (opt_ram == 2'd2 && tc_on) || (opt_ram == 2'd3 && !gc_loaded);
+	ram_768 <= !qs_on && ((opt_ram == 2'd0) || (opt_ram == 2'd2 && tc_on) || (opt_ram == 2'd3 && !gc_loaded));
 	ram_4m  <= (opt_ram == 2'd3) && gc_loaded;
 	gc_en   <= (opt_ram == 2'd3) && gc_loaded;
 	tc_en   <= trump_loaded && !opt_trump_off && !(opt_ram == 2'd3 && gc_loaded);
@@ -203,8 +212,8 @@ fx68k fx68k
 	.eab      ( cpu_a16     )
 );
 
-// the 20 bits of the 68008, or 18 with the 128K QL alone
-wire [23:0] a_mask = gc_en ? 24'h7FFFFF : (ram_128 && !tc_en) ? 24'h03FFFF : 24'h0FFFFF;
+// the 20 bits of the 68008, or 18 with the 128K QL alone, with no card
+wire [23:0] a_mask = gc_en ? 24'h7FFFFF : (ram_128 && !tc_en && !qs_en) ? 24'h03FFFF : 24'h0FFFFF;
 wire [23:0] a = {cpu_a16, !cpu_uds && cpu_lds} & a_mask;
 
 // The address is stable at least one phase before AS, and the data before the strobes of
@@ -246,6 +255,19 @@ wire a_gcos   = gc_en && (a[23:16] == 8'h40);             // copy of the OS
 reg  p13 = 1'b1, p16 = 1'b1;
 wire a_tcrom  = tc_en && (a[23:15] == 9'h002);            // $10000-$17FFF
 wire a_tcwin  = tc_en && !p13 && (a[23:15] == 9'h018);    // $C0000-$C7FFF
+
+// QSound, 16 KB: ROM and registers
+// The JS ROMs look for cards from $C0000 on, one in each 16 KB, and there they find the Trump
+// Card first: its window takes 32 KB. For them the QSound is at $C8000 too, the next free place.
+// Minerva finds the Trump Card at $10000 and does not use the window. The registers take writes
+// at $C2000 even with the window open, for the programs that count on that address
+reg  qs_c8 = 1'b0;
+always @(posedge clk)
+	if (reset) qs_c8 <= 1'b0;
+	else if (rd_stb && a_tcwin) qs_c8 <= 1'b1;
+wire a_qs     = qs_en && (a[23:14] == 10'h030 || (qs_c8 && a[23:14] == 10'h032));
+wire a_qsrom  = a_qs && !a[13] && !a_tcwin;
+wire a_qsio   = a_qs &&  a[13];
 
 // Without its ROM, a header with nothing but a name is there: the OS writes it when it starts
 wire a_note   = note_en && (a[23:15] == 9'h002);
@@ -300,22 +322,22 @@ always @(posedge clk)
 	else if (wr_stb && a_low && act_ds[1] && a[9:1] == 9'h1FF) os_latch <= ~os_latch;
 
 // where each thing is in the SDRAM (words): RAM in bank 0, ROMs in bank 1, microdrives in 2
-localparam [1:0] R_OS = 2'd0, R_TC = 2'd1, R_GC = 2'd2;
+localparam [1:0] R_OS = 2'd0, R_TC = 2'd1, R_GC = 2'd2, R_QS = 2'd3;
 wire ram_sel  = (a_bram || a_xram || a_gcram1 || a_gcram2) && !a_tcwin;
 wire low_rd   = a_low && os_latch;
 wire gc_first = a_gcboot || (a_rom && gc_en && !shadow);
-wire rom_ok   = a_tcrom || a_tcwin || gc_first || a_gcos || a_osrom || (a_ext && os_ext);
+wire rom_ok   = a_tcrom || a_tcwin || gc_first || a_gcos || a_osrom || (a_ext && os_ext) || a_qsrom;
 wire ram_rd   = (ram_sel && !a_gcboot) || low_rd || (gc_en && shadow && a_osrom);
 wire ram_wr   = ram_sel || a_low  || (gc_en && !shadow && a_osrom);
-wire [1:0] rom_sel = (a_tcrom || a_tcwin) ? R_TC : gc_first ? R_GC : R_OS;
+wire [1:0] rom_sel = (a_tcrom || a_tcwin) ? R_TC : a_qsrom ? R_QS : gc_first ? R_GC : R_OS;
 wire sd_rsel  = (ram_rd || rom_ok) && !a_qlio;
-wire [23:0] sd_a = (act_was || ram_rd) ? {2'b00, a[22:1]} : {2'b01, 5'd0, rom_sel, a[15:1]};
+wire [23:0] sd_a = (act_was || ram_rd) ? {2'b00, a[22:1]} : {2'b01, 5'd0, rom_sel, a[15:13] & {3{!a_qsrom}}, a[12:1]};
 
 wire [15:0] sd_q;
 wire        sd_dtack;
 
 // ---------------------------------------------------------------- data for the CPU
-wire [15:0] zx8302_q, fdc_q;
+wire [15:0] zx8302_q, fdc_q, qs_q;
 wire  [7:0] qimi_q, qlsd_q;
 wire        qlsd_dtack;
 wire        zx8302_sel = a_qlio && !a[6];
@@ -325,6 +347,7 @@ wire ram_delay;
 always @(posedge clk) begin
 	cpu_din <= a_qlio  ? (qimi_sel ? {qimi_q, qimi_q} : zx8302_sel ? zx8302_q : 16'h0000) :
 	           a_tcio  ? fdc_q :
+	           (a_qsio && !a_tcwin) ? qs_q :
 	           a_note  ? note_q :
 	           qlsd_rd ? {qlsd_q, qlsd_q} :
 	           sd_rsel ? sd_q : 16'hffff;
@@ -381,7 +404,7 @@ always @(posedge clk) begin
 	if (ioctl_wr && (f_rom ? (ioctl_addr[24:16] == 9'd0 || (f_os && ioctl_addr[24:15] == 10'd2)) : ((f_mdv1 || f_mdv2) && ioctl_addr[24:18] == 7'd0))) begin
 		dl_pend <= 1'b1;
 		dl_d    <= {ioctl_dout[7:0], ioctl_dout[15:8]};
-		dl_a    <= f_rom ? {2'b01, 5'd0, (f_trump || ioctl_addr[16]) ? R_TC : f_gc ? R_GC : R_OS, ioctl_addr[15:1]} :
+		dl_a    <= f_rom ? {2'b01, 5'd0, (f_trump || ioctl_addr[16]) ? R_TC : f_gc ? R_GC : f_qs ? R_QS : R_OS, ioctl_addr[15:1]} :
 		                   {2'b10, 4'd0, f_mdv2, ioctl_addr[17:1]};
 	end
 	if (!sdram_ready) begin
@@ -639,5 +662,23 @@ always @(posedge clk)
 	if (sd_ack || ioctl_download) led_cnt <= 22'h3fffff;
 	else if (led_cnt != 22'd0) led_cnt <= led_cnt - 22'd1;
 assign led = mdv_led || fdc_led || (led_cnt != 22'd0);
+
+assign qs_active = qs_en;
+qsound qsound
+(
+	.clk       ( clk         ),
+	.reset     ( reset       ),
+	.opt_2mhz  ( opt_qs_2mhz ),
+	.wr_stb    ( wr_stb      ),
+	.sel       ( a_qsio      ),
+	.a12       ( a[12]       ),
+	.a1        ( a[1]        ),
+	.ds        ( act_ds      ),
+	.din       ( cpu_dout    ),
+	.dout      ( qs_q        ),
+	.ch_a      ( ay_a        ),
+	.ch_b      ( ay_b        ),
+	.ch_c      ( ay_c        )
+);
 
 endmodule

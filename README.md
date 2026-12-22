@@ -4,7 +4,7 @@
 
 The 1984 Sinclair QL for the boards of the MiST family, with a Trump Card of Miracle Systems:
 768 KB of RAM and three 720 KB floppy drives that can be read, written and formatted. It also
-has the "OS card" of QICT, which the CP/M-68K of Álvaro Alea needs.
+has the QSound card (AY-3-8910) and the "OS card" of QICT, which the CP/M-68K of Álvaro Alea needs.
 
 It starts from the MiSTer core ([QL_MiSTer](https://github.com/MiSTer-devel/QL_MiSTer), by Till
 Harbaum, Sorgelig, Marcel Kilgus and Daniele Terdina), which Ramón Martínez had already brought
@@ -14,7 +14,7 @@ cores for these boards had floppies.
 | | Poseidon | SiDi128 | MiST | SiDi |
 |---|---|---|---|---|
 | FPGA | EP4CGX150 | 10CL120 | EP3C25 | EP4CE22 |
-| Logic elements | 12,817 (9%) | 13,966 (12%) | 12,831 (52%) | 12,772 (57%) |
+| Logic elements | 13,699 (9%) | 14,841 (12%) | 13,726 (56%) | 13,603 (61%) |
 | Video | 6-bit VGA | 8-bit VGA | 6-bit VGA | 6-bit VGA |
 | Audio | I2S | I2S | sigma-delta | sigma-delta |
 | HDMI | – | yes, with sound | – | – |
@@ -28,7 +28,9 @@ In simulation, with the whole core: Minerva starts, QL-SD boots from a `.WIN` fi
 CP/M-68K 1.3 starts and reads two floppies, one of the QL and one of CP/M. A
 test program (`test/`) checks the controller with the read and write loops of the BIOS of that CP/M:
 reading, writing, formatting, two drives and errors. With version 2.19 of the ROM of the Trump Card,
-the card starts and `DIR` lists a QL disk from QDOS.
+the card starts and `DIR` lists a QL disk from QDOS. The QSound starts with Minerva and with the JS ROM,
+`BELL` sounds, and the demo Kizuna loads from its microdrive and plays its music. It has not been
+tested on the boards yet.
 
 ## Files
 
@@ -39,6 +41,7 @@ In the root of the SD card:
 | `QL.ROM` | The operating system: 48 KB (JS, Minerva...) or 64 KB, with a 16 KB ROM for the cartridge port (QL-SD, Toolkit II...). The one that you already used is fine |
 | `QL.R01` | The ROM of the Trump Card, 32 KB. There are no floppies without it. Not included; version 2.19 (`tc219`) has Toolkit II |
 | `QL.R02` | Optional: the ROM of the "MiSTer Gold Card", for the 4 MB mode. It is in `releases/` |
+| `QL.R06` | Optional: the ROM of the QSound card, 8 KB. Not included, see [QSound](#qsound) |
 | `QL.HD1`, `QL.HD2`, `QL.HD3` | Optional: floppy images that are mounted by themselves in FLP1, FLP2 and FLP3 |
 
 ### Getting `QL.R01`
@@ -88,6 +91,28 @@ For [QL_CPM68K](https://github.com/alvaroalea/QL_CPM68K), by Álvaro Alea:
 The OS card puts 1 KB of RAM over the vectors of the ROM (`$000-$3FF`) and is switched by a write to
 `$3FE`. Leave it off for everything else.
 
+With the QSound card in, the RAM is 640K: for CP/M-68K take it out (*QSound*: Off).
+
+## QSound
+
+The sound card of ABC Elektronik: an AY-3-8910, the chip of the Spectrum 128, behind a MC6821. The demos
+of the QL with music use it.
+
+1. Download `Qsound_V1.94.rom` (8,192 bytes) from the
+   [clone of the card by Álvaro Alea](https://github.com/alvaroalea/QL_QsoundQprint_clone/tree/main/ROM).
+2. Rename it to `QL.R06` and copy it to the root of the SD, or choose it with *Load QSound ROM*.
+3. The name of the QSound appears at the start. `BELL`, `EXPLODE`, `SHOOT` and `PLAY` work from BASIC.
+
+- The card is at `$C0000`, where the last 256 KB of the Trump Card would be: with its ROM loaded there are
+  640K of RAM. *QSound*: Off gives the 896K back. It is not there with the Gold Card (4096K).
+- With a JS ROM and the Trump Card, it is at `$C8000` too: the JS finds the Trump Card at `$C0000`.
+- For the demos made for an unexpanded QL: JS ROM, *RAM* 128K, *Trump Card* Off and *CPU Speed* QL. Load the
+  `.MDV` with *Load MDV1*, reset and press F1.
+- The AY works at 750 kHz, as in the card. *QSound Clock* at 2 MHz is that of the
+  [QSound2](https://github.com/alvaroalea/QL_Qsound2), whose direct registers (`$C3000`) are here too, without
+  the FM of its YM2203.
+- The printer port (QPrint) is not there.
+
 ## Microdrives and QL-SD
 
 - *Load MDV1* and *Load MDV2* load MDV images in QLAY format (174,930 bytes), read only. *MDV Direction*
@@ -104,10 +129,12 @@ The OS card puts 1 KB of RAM over the vectors of the ROM (`$000-$3FF`) and is sw
 | Trump Card | takes it out, for software that only runs on an unexpanded QL |
 | OS Card (CP/M) | 1 KB of RAM over the vectors |
 | Protect Floppies | write-protects the three drives |
+| QSound | takes the card out |
+| QSound Clock, QSound Stereo | 750 kHz or 2 MHz; mono (as the card), ABC or ACB |
 | MDV Direction, Eject MDV1 and MDV2 | microdrives |
 | Video Mode, Scanlines | PAL or NTSC; scanlines |
 
-Changes of RAM, Trump Card and OS Card work from the next reset. The LED lights with the microdrives,
+Changes of RAM, Trump Card, OS Card and QSound work from the next reset. The LED lights with the microdrives,
 the floppies and the SD card.
 
 ## HDMI (SiDi128)
@@ -125,6 +152,8 @@ always at 31 kHz: 624 lines at 50 Hz, 42 MHz clock.
 - Trump Card: `rtl/trump_fdc.sv` (WD1772, drive latch, three drives and track buffer) and, in
   `rtl/ql_core.sv`, its ROM and the latches that show it at `$C0000` for the JS ROMs. It follows the
   emulation by Álvaro Alea in [sQLux](https://github.com/alvaroalea/sQLux).
+- QSound: `rtl/qsound.sv` (the registers of the MC6821 and the direct ones), with the AY of
+  [JT49](https://github.com/jotego/jt49) in `rtl/jt49/`. Its ROM is in the SDRAM.
 - Every memory is in the SDRAM (`rtl/sdram_ql.sv`): RAM, screen, ROMs and microdrives. The MiSTer core
   needs more than 400 KB of block RAM, which the MiST and the SiDi do not have.
 - Two microdrives.
@@ -160,7 +189,9 @@ Each board has its project in `boards/<board>/` (`ql_<board>.qpf`):
 - **Till Harbaum**, **Sorgelig**, **Marcel Kilgus** and **Daniele Terdina**: the QL core.
 - **Ramón Martínez (rampa069)**: the port of the MiSTer core to the Poseidon.
 - **squidrpi** and **Gyorgy Szombathelyi**: the improvements of the MiST core, with its two microdrives.
-- **Álvaro Alea**: the emulation of the Trump Card in sQLux, the study of the card and CP/M-68K.
+- **Álvaro Alea**: the emulation of the Trump Card in sQLux, the study of the card, CP/M-68K, and the
+  clone of the QSound and its documentation.
+- **Jose Tejada (jotego)**: JT49, the AY-3-8910.
 - **Jorge Cwik** (fx68k) and **Arnim Läuger** (T48).
 - **mist-devel** and **Manuel Teira (teiram)**: mist-modules and the firmware.
 

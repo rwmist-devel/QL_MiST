@@ -46,7 +46,18 @@ Organización: rwmist-devel. Submódulos: QL_MiSTer@1844a2a (20260603) y mist-mo
 - Trump Card con RAM en 128K: ahora pone sus 768 KB. QL.ROM de 96 KB = sistema + Trump Card.
 - Sin la ROM, un aviso al arrancar: "No floppies: QL.R01 is missing".
 
+## 22/12, versión c: QSound
+- rtl/qsound.sv: MC6821 (puertos A y B, direcciones y controles; sin interrupciones) + JT49 (rtl/jt49, jotego/jt49,
+  sin tocar). ROM QL.R06 (índice 6), en la SDRAM (R_QS = 3). Registros en $C2000 y directos en $C3000 (QSound2).
+- En $C0000 estaría la RAM alta de la Trump Card: con la QSound, 640K. Con JS y Trump Card también en $C8000 (la JS ve
+  la Trump Card en $C0000-$C7FFF). Con 128K sin tarjetas las direcciones se repetían cada 256 KB: con QSound, no.
+- OSD: S (28) quitarla, T (29) 2 MHz, UV (30-31) mono/ABC/ACB.
+- Simulado: Minerva + TC + V1.94, JS + TC + V1.94 (BELL), JS 128K + V1.31 con la demo Kizuna (música y gráficos).
+- LE y holgura de setup/hold: MiST 13.726 (0,565/0,141), SiDi 13.603 (0,483/0,146), SiDi128 14.841 (0,039/0,101),
+  Poseidon 13.699 (1,465/0,094).
+
 ## Pendiente
+- QSound en las placas. Demo Quantum Leap (ql68k.mdv) y CP/M-68K con la QSound puesta: sin probar.
 - Con la ROM tc219: arranca y DIR va en simulación; el usuario confirma que ya le funciona (22/12).
 - Probar en el resto de placas; SAVE y FORMAT desde QDOS; ROM JS.
 - SMSQ/E con el modo de 4 MB.

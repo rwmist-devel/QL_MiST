@@ -35,11 +35,15 @@ static void sd_step() {
 static uint8_t fb[256][512]; static int px, py; static uint64_t bad;
 static bool acc[1]; static uint32_t ring[128], rp = 0; static uint16_t ringd[128]; static int trace = 0, ntest = 0;
 struct Chg { uint32_t a; };
+static std::string wavn; static std::vector<int16_t> wav; static int ayw;
 static void tick() {
 	t->clk = 1; t->eval();
 	t->clk = 0; t->eval();
 	cyc++;
 	sd_step();
+	if (!wavn.empty() && cyc % 2625 == 0) wav.push_back((t->ay_a + t->ay_b + t->ay_c) * 40);   // 32 kHz
+	if (t->dbg_stb && !t->dbg_rw && ((t->dbg_a & 0xf6000) == 0xc2000)) if (ayw++ < 24) printf("%9.2f ms  qs w %06x %04x\n", cyc / 84000.0, t->dbg_a, t->dbg_dout);
+	if ((trace & 8) && t->dbg_stb && ((t->dbg_a >> 14) == 0x32 || ((t->dbg_a >> 15) == 2 && cyc > 84000ull * 2400))) { static int n; if (n++ < 60) printf("%9.3f ms %c %06x\n", cyc / 84000.0, t->dbg_rw ? 'r' : 'w', t->dbg_a); }
 	if (!(cyc & 7)) { static int ohb, ovb; if (!t->vb && !t->hb && py < 256 && px < 512) fb[py][px++] = t->r << 2 | t->g << 1 | t->b;
 		if (t->hb && !ohb) { if (!t->vb) py++; px = 0; } if (t->vb) py = 0; ohb = t->hb; ovb = t->vb; }
 	if (t->dbg_stb && !t->dbg_rw && t->dbg_a == 0x3fff0) printf("%9.2f ms  test %d: %04x\n", cyc / 84000.0, ++ntest, t->dbg_dout);
@@ -61,10 +65,10 @@ static int sc(char c, bool& sh) { sh = false; if (c >= 'A' && c <= 'Z') { c += 3
 static void key(int code, bool dn, bool ext = false) { t->ps2_key = ((t->ps2_key ^ 0x400) & 0x400) | (dn ? 0x200 : 0) | (ext ? 0x100 : 0) | code; }
 int main(int argc, char** argv) {
 	setvbuf(stdout, 0, _IOLBF, 0);
-	t = new Vtb_core; std::vector<std::string> A(argv + 1, argv + argc); std::string trump, mdv1, gc, prefix; int ms = 100, pic = 0, spd = 0, ram = 0; bool osc = false, wp = false, notc = false;
+	t = new Vtb_core; std::vector<std::string> A(argv + 1, argv + argc); std::string trump, qrom, mdv1, gc, prefix; int ms = 100, pic = 0, spd = 0, ram = 0; bool osc = false, wp = false, notc = false;
 	struct Ev { int ms; int kind; std::string s; uint32_t a; }; std::vector<Ev> ev; struct D { std::string f; uint32_t a, l; }; std::vector<D> dumps; int tail = 0; uint32_t stopa = 0, stopv = 0;
 	for (size_t i = 1; i < A.size(); i++) { auto n = [&] { return A.at(++i); }; std::string o = A[i];
-		if (o == "-t") trump = n(); else if (o == "-g") gc = n(); else if (o == "-1") mdv1 = n(); else if (o == "-f0" || o == "-f1" || o == "-f2" || o == "-f3") { int k = o[2] - '0'; iname[k] = n(); img[k] = load(iname[k].c_str()); }
+		if (o == "-t") trump = n(); else if (o == "-q") qrom = n(); else if (o == "-wav") wavn = n(); else if (o == "-g") gc = n(); else if (o == "-1") mdv1 = n(); else if (o == "-f0" || o == "-f1" || o == "-f2" || o == "-f3") { int k = o[2] - '0'; iname[k] = n(); img[k] = load(iname[k].c_str()); }
 		else if (o == "-s") spd = atoi(n().c_str()); else if (o == "-r") ram = atoi(n().c_str()); else if (o == "-o") osc = true; else if (o == "-wp") wp = true; else if (o == "-notc") notc = true;
 		else if (o == "-ms") ms = atoi(n().c_str()); else if (o == "-pic") { pic = atoi(n().c_str()); prefix = n(); }
 		else if (o == "-type") { int m = atoi(n().c_str()); std::string s = n(), r; for (size_t j = 0; j < s.size(); j++) if (s[j] == '\\' && s[j + 1] == 'n') { r += '\n'; j++; } else r += s[j]; ev.push_back({m, 0, r, 0}); }
@@ -75,7 +79,7 @@ int main(int argc, char** argv) {
 		else if (o == "-tail") tail = atoi(n().c_str()); else if (o == "-trace") trace = atoi(n().c_str()); else { printf("? %s\n", o.c_str()); return 1; } }
 	t->opt_speed = spd; t->opt_ram = ram; t->opt_oscard = osc; t->opt_wprot = wp; t->opt_trump_off = notc; t->reset_in = 0; t->rtc = 0x4002261222114500ull;
 	for (int i = 0; i < 20; i++) tick(); t->locked = 1; for (int i = 0; i < 25000; i++) tick();
-	download(A[0].c_str(), 0); if (!trump.empty()) download(trump.c_str(), 1); if (!gc.empty()) download(gc.c_str(), 2); if (!mdv1.empty()) download(mdv1.c_str(), 3);
+	download(A[0].c_str(), 0); if (!trump.empty()) download(trump.c_str(), 1); if (!gc.empty()) download(gc.c_str(), 2); if (!qrom.empty()) download(qrom.c_str(), 6); if (!mdv1.empty()) download(mdv1.c_str(), 3);
 	for (int k = 0; k < 4; k++) if (!img[k].empty()) mount(k);
 	uint64_t c0 = cyc; std::string q; size_t qp = 0; uint64_t qt = 0; int qs = 0; bool sh = false; size_t e = 0; std::stable_sort(ev.begin(), ev.end(), [](const Ev& a, const Ev& b) { return a.ms < b.ms; });
 	for (int m = 0; m < ms; m++) {
@@ -90,6 +94,7 @@ int main(int argc, char** argv) {
 	if (tail) for (int i = tail; i > 0; i--) { uint32_t v = ring[(rp - i) & 127]; printf("%c%d %06x%s", v >> 31 ? 'w' : 'r', v >> 24 & 7, v & 0xffffff, v >> 31 ? "" : i % 10 == 1 ? "\n" : "  "); if (v >> 31) printf("=%04x%s", ringd[(rp - i) & 127], i % 10 == 1 ? "\n" : "  "); }
 	for (auto& d : dumps) { FILE* f = fopen(d.f.c_str(), "wb"); for (uint32_t i = 0; i < d.l; i++) fputc(rd8(d.a + i), f); fclose(f); }
 	for (int k = 0; k < 4; k++) if (dirty[k]) { FILE* f = fopen((iname[k] + ".out").c_str(), "wb"); fwrite(img[k].data(), 1, img[k].size(), f); fclose(f); }
+	if (!wavn.empty()) { FILE* f = fopen(wavn.c_str(), "wb"); fwrite(wav.data(), 2, wav.size(), f); fclose(f); } printf("QSound writes %d\n", ayw);
 	printf("%llu clocks, SDRAM errors %d, refresh max %d clk, SD reads %d writes %d\n", (unsigned long long)(cyc - c0), t->rootp->tb_core__DOT__chip__DOT__errors, t->rootp->tb_core__DOT__chip__DOT__max_ref, nrd, nwr);
 	return 0;
 }

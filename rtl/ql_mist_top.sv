@@ -133,6 +133,7 @@ parameter CONF_STR = {
     "F4,MDV,Load MDV2;",
     "F5,ROM,Load OS ROM;",
     "F1,ROMR01,Load Trump Card ROM;",
+    "F6,ROMR06,Load QSound ROM;",
     `SEP
     "P1,Hardware;",
     "P2,Video;",
@@ -140,6 +141,9 @@ parameter CONF_STR = {
     "P1OIJ,RAM,896K,640K,128K,4096K Gold Card;",
     "P1OK,Trump Card,On,Off;",
     "P1OL,OS Card (CP/M),Off,On;",
+    "P1OS,QSound,On,Off;",
+    "P1OT,QSound Clock,750 kHz,2 MHz;",
+    "P1OUV,QSound Stereo,Mono,ABC,ACB;",
     "P1OM,Protect Floppies,Off,On;",
     "P1ON,MDV Direction,Normal,Reverse;",
     "P1TR,Eject MDV1 and MDV2;",
@@ -364,7 +368,8 @@ wire hsync;
 wire vsync;
 wire hblank;
 wire vblank;
-wire audio;
+wire audio, qs_active;
+wire [7:0] ay_a, ay_b, ay_c;
 
 ql_core ql_core(
     .clk(clk84),
@@ -388,6 +393,8 @@ ql_core ql_core(
     .opt_trump_off(status[20]),
     .opt_oscard(status[21]),
     .opt_wprot(status[22]),
+    .opt_qs_off(status[28]),
+    .opt_qs_2mhz(status[29]),
     .mdv_reverse(status[23]),
     .mdv_eject(status[27]),
 
@@ -425,6 +432,10 @@ ql_core ql_core(
     .video_hb(hblank),
     .video_vb(vblank),
     .audio(audio),
+    .qs_active(qs_active),
+    .ay_a(ay_a),
+    .ay_b(ay_b),
+    .ay_c(ay_c),
     .led(led)
 );
 
@@ -539,8 +550,20 @@ hdmi(
 
 ///////////////////   AUDIO   ///////////////////
 
+// the speaker (a single bit) and the three channels of the QSound
+reg  [9:0] ay_l, ay_r;
+reg [15:0] snd_l, snd_r;
+always @(posedge clk42) begin
+    case (status[31:30])
+        2'd1:    begin ay_l <= {1'b0, ay_a, 1'b0} + ay_b; ay_r <= {1'b0, ay_c, 1'b0} + ay_b; end
+        2'd2:    begin ay_l <= {1'b0, ay_a, 1'b0} + ay_c; ay_r <= {1'b0, ay_b, 1'b0} + ay_c; end
+        default: begin ay_l <= {2'b0, ay_a} + ay_b + ay_c; ay_r <= {2'b0, ay_a} + ay_b + ay_c; end
+    endcase
+    snd_l <= {1'b0, ay_l, 5'd0} + {2'b00, audio, 13'd0};
+    snd_r <= {1'b0, ay_r, 5'd0} + {2'b00, audio, 13'd0};
+end
+
 `ifdef I2S_AUDIO
-wire [15:0] snd = {2'b00, audio, 13'd0};
 i2s i2s(
     .reset(1'b0),
     .clk(clk42),
@@ -550,15 +573,18 @@ i2s i2s(
     .lrclk(I2S_LRCK),
     .sdata(I2S_DATA),
 
-    .left_chan(snd),
-    .right_chan(snd)
+    .left_chan(snd_l),
+    .right_chan(snd_r)
 );
 `endif
 
-// the speaker is a single bit
 `ifdef DELTASIGMA_AUDIO
-assign AUDIO_L = audio;
-assign AUDIO_R = audio;
+wire ds_l, ds_r;
+dac #(.C_bits(16)) dac_l(.clk_i(clk42), .res_n_i(1'b1), .dac_i({snd_l[14:0], 1'b0}), .dac_o(ds_l));
+dac #(.C_bits(16)) dac_r(.clk_i(clk42), .res_n_i(1'b1), .dac_i({snd_r[14:0], 1'b0}), .dac_o(ds_r));
+// without the QSound the speaker goes straight to the pin, as loud as it can
+assign AUDIO_L = qs_active ? ds_l : audio;
+assign AUDIO_R = qs_active ? ds_r : audio;
 `endif
 
 endmodule

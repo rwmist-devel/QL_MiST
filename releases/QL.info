@@ -15,4 +15,5 @@ Disks:   3 floppies of 720K
 ----------------------------
 Needs QL.ROM (OS) and QL.R01
 (ROM of the Trump Card) for
-the floppies
+the floppies. QL.R06 is the
+ROM of the QSound card
