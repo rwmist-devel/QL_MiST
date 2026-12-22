@@ -1,0 +1,28 @@
+# Files common to every board. The paths go through qip_path so they work from the
+# project of each board (boards/<board>/). The PLL, the .sdc and the board macros are in
+# each .qsf. The original cores are the submodules QL_MiSTer and mist-modules.
+set_global_assignment -name SEARCH_PATH $::quartus(qip_path)
+set_global_assignment -name SEARCH_PATH [file join $::quartus(qip_path) rtl]
+set_global_assignment -name SEARCH_PATH [file join $::quartus(qip_path) QL_MiSTer/rtl/fx68k]
+set_global_assignment -name QIP_FILE [file join $::quartus(qip_path) mist-modules/mist.qip]
+set_global_assignment -name QIP_FILE [file join $::quartus(qip_path) QL_MiSTer/rtl/T48/T8049.qip]
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) QL_MiSTer/rtl/fx68k/fx68k.sv]
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) QL_MiSTer/rtl/fx68k/fx68kAlu.sv]
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) QL_MiSTer/rtl/fx68k/uaddrPla.sv]
+set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) QL_MiSTer/rtl/qlromext.v]
+set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) QL_MiSTer/rtl/qimi.v]
+set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) QL_MiSTer/rtl/keyboard.v]
+set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) QL_MiSTer/rtl/ipc.v]
+set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) QL_MiSTer/rtl/zx8301.v]
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) QL_MiSTer/rtl/ql_timing.sv]
+# copies of files of QL_MiSTer with changes
+set_global_assignment -name VHDL_FILE [file join $::quartus(qip_path) rtl/rom_t49.vhd]
+set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) rtl/zx8302_2mdv.v]
+set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) rtl/mdv_sdram.v]
+# new
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) rtl/sdram_ql.sv]
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) rtl/trump_fdc.sv]
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) rtl/rtc_ql.sv]
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) rtl/ql_core.sv]
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) rtl/hdmi_sidi128.sv]
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) rtl/ql_mist_top.sv]

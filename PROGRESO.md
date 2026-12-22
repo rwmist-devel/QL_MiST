@@ -1,0 +1,54 @@
+# Progreso: Sinclair QL con disquetera para la familia MiST
+
+Organización: rwmist-devel. Submódulos: QL_MiSTer@1844a2a (20260603) y mist-modules@d239442.
+
+## Qué había (22/12/2026)
+- mist-devel/ql (MiST, SiDi): TG68K, 640 KB, dos microdrives en SDRAM, QL-SD con la SD entera. Sin disquetera.
+- QL_MiSTer: fx68k, Gold Card sin disquetera, un microdrive, 160 KB de ROM y pantalla y 172 KB del
+  microdrive en block RAM (no cabe en MiST ni SiDi).
+- rampa069/QL_MiSTer, rama demistify: ese core en Poseidon (2024) y NeptUNO+. Sin disquetera.
+- SiDi-FPGA tiene un QL_SiDi128.rbf sin fuentes. calypso-ports/ql es el de mist-devel.
+- alvaroalea/sQLux (rama devel): emulación de la Trump Card (trump.c) y de la OS card (qict.c). Es la referencia.
+
+## Hecho
+- rtl/ql_core.sv: core común, todo en SDRAM. Trump Card (ROM en $10000 y ventana en $C0000 con P13/P16),
+  OS card (1 KB, biestable en $3FE), Gold Card como en MiSTer (ROM en QL.R02).
+- rtl/sdram_ql.sv: 84 MHz, CL2, operaciones de 8 ciclos; prioridad vídeo, refresco, ficheros/MDV, CPU.
+  sim/run_sdram.sh: sin errores con el reloj del chip retrasado de 0 a 5 ns.
+- rtl/trump_fdc.sv: WD1772 con la posición del disco real, búfer de una cara de pista (5 M9K), lectura
+  adelantada, escritura inmediata y Write Track (FORMAT).
+- Errores del core de MiSTer que afectaban al CP/M (rtl/zx8302_2mdv.v): el bit 5 de $18021 iba a 1 Hz en vez de
+  32768 Hz; COMDATA quedaba a 0 tras el reset y el IPC no contestaba.
+- CPU a QL, 16 y 21 MHz: los enables del fx68k van separados 2 ciclos o más, y el .sdc cuenta con ello. El modo de
+  42 MHz de MiSTer (enables seguidos) no se ha puesto.
+- HDMI en SiDi128: rtl/hdmi_sidi128.sv, clk42, ce_divider 3, 1344 relojes por línea.
+
+## Comprobado en simulación
+- test/test.c (bucles del BIOS de CP/M-68K): RAM, OS card, latches de la ROM, Restore/Seek, lectura simple y
+  múltiple, escritura y relectura, Read Address con CRC, formato de una pista, sector inexistente, dos unidades,
+  unidad vacía. Sectores cambiados en la imagen: solo los esperados.
+- Minerva 1.98 arranca, con hora de la placa. CP/M-68K 1.3 arranca, DIR de A: (disco QL) y B: (disco CP/M).
+  Cargador puesto en memoria por el banco de pruebas, no desde QDOS.
+- QL-SD con QXL.WIN (driver 1.09) arranca de win1_. Microdrive: igual que el de MiSTer durante una vuelta
+  entera (sim/run_mdv.sh). Gold Card: arranca hasta la pantalla de Minerva.
+
+## Compilado (22/12/2026, versión b)
+| Placa | LE | Setup | Hold |
+|---|---|---|---|
+| MiST (13.1) | 12.831 (52 %) | 0,572 | 0,141 |
+| SiDi | 12.772 (57 %) | 1,249 | 0,137 |
+| SiDi128 | 13.966 (12 %) | 0,574 | 0,140 |
+| Poseidon | 12.817 (9 %) | 1,394 | 0,120 |
+
+## 22/12, versión b (informe de Ron: `dir flp1_` no responde y no sale la ROM al arrancar)
+- Una ROM de prueba en el sitio de la Trump Card se detecta con Minerva (y con TK2 en el puerto): la tarjeta va.
+- El QL.CFG de los otros cores de QL (mismo nombre) apagaba la tarjeta (bit 10) o ponía 128K: opciones desde el bit 16.
+- Trump Card con RAM en 128K: ahora pone sus 768 KB. QL.ROM de 96 KB = sistema + Trump Card.
+- Sin la ROM, un aviso al arrancar: "No floppies: QL.R01 is missing".
+
+## Pendiente
+- Con la ROM tc219: arranca y DIR va en simulación; el usuario confirma que ya le funciona (22/12).
+- Probar en el resto de placas; SAVE y FORMAT desde QDOS; ROM JS.
+- SMSQ/E con el modo de 4 MB.
+- HDMI de la SiDi128.
+- Disquetes de alta densidad y Gold Card con disquetera: no están.

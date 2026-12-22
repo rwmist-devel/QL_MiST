@@ -1,0 +1,6 @@
+[submodule "QL_MiSTer"]
+	path = QL_MiSTer
+	url = https://github.com/MiSTer-devel/QL_MiSTer.git
+[submodule "mist-modules"]
+	path = mist-modules
+	url = https://github.com/teiram/mist-modules.git

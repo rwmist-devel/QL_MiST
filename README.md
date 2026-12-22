@@ -1,0 +1,176 @@
+# Sinclair QL with floppies for MiST, SiDi, SiDi128 and Poseidon
+
+[Versión en español](README_es.md)
+
+The 1984 Sinclair QL for the boards of the MiST family, with a Trump Card of Miracle Systems:
+768 KB of RAM and three 720 KB floppy drives that can be read, written and formatted. It also
+has the "OS card" of QICT, which the CP/M-68K of Álvaro Alea needs.
+
+It starts from the MiSTer core ([QL_MiSTer](https://github.com/MiSTer-devel/QL_MiSTer), by Till
+Harbaum, Sorgelig, Marcel Kilgus and Daniele Terdina), which Ramón Martínez had already brought
+to the Poseidon ([rampa069/QL_MiSTer](https://github.com/rampa069/QL_MiSTer)). None of the QL
+cores for these boards had floppies.
+
+| | Poseidon | SiDi128 | MiST | SiDi |
+|---|---|---|---|---|
+| FPGA | EP4CGX150 | 10CL120 | EP3C25 | EP4CE22 |
+| Logic elements | 12,817 (9%) | 13,966 (12%) | 12,831 (52%) | 12,772 (57%) |
+| Video | 6-bit VGA | 8-bit VGA | 6-bit VGA | 6-bit VGA |
+| Audio | I2S | I2S | sigma-delta | sigma-delta |
+| HDMI | – | yes, with sound | – | – |
+
+## Status
+
+It compiles and meets timing on the four boards. The floppies work on real hardware with version
+2.19 of the ROM of the Trump Card. Not every board has been tested: reports are welcome.
+
+In simulation, with the whole core: Minerva starts, QL-SD boots from a `.WIN` file, and
+CP/M-68K 1.3 starts and reads two floppies, one of the QL and one of CP/M. A
+test program (`test/`) checks the controller with the read and write loops of the BIOS of that CP/M:
+reading, writing, formatting, two drives and errors. With version 2.19 of the ROM of the Trump Card,
+the card starts and `DIR` lists a QL disk from QDOS.
+
+## Files
+
+In the root of the SD card:
+
+| File | Contents |
+|---|---|
+| `QL.ROM` | The operating system: 48 KB (JS, Minerva...) or 64 KB, with a 16 KB ROM for the cartridge port (QL-SD, Toolkit II...). The one that you already used is fine |
+| `QL.R01` | The ROM of the Trump Card, 32 KB. There are no floppies without it. Not included; version 2.19 (`tc219`) has Toolkit II |
+| `QL.R02` | Optional: the ROM of the "MiSTer Gold Card", for the 4 MB mode. It is in `releases/` |
+| `QL.HD1`, `QL.HD2`, `QL.HD3` | Optional: floppy images that are mounted by themselves in FLP1, FLP2 and FLP3 |
+
+`QL.ROM` and `QL.R01` can be loaded from the menu too. The automatic load of `QL.R01` needs a firmware
+of September 2022 or later. A `QL.ROM` of 96 KB works with any of them: the 64 KB of the system (with zeros from 48 KB on
+if there is no cartridge ROM) followed by the 32 KB of the Trump Card.
+
+If `No floppies: QL.R01 is missing` appears at the start, the ROM of the Trump Card has not reached the core.
+
+## Floppies
+
+*Mount FLP1*, *FLP2* and *FLP3* take 720 KB images without a header (`.IMG`, `.FLP`, `.DSK`): 80
+cylinders, 2 sides, 9 sectors of 512 bytes, cylinder after cylinder. It is the format of sQLux,
+Q-emuLator and Greaseweazle.
+
+- The Trump Card needs more than 256 KB of RAM: *RAM* at 896K (the default) or 640K. With 128K
+  chosen the card still brings its own; for a 128K QL, take the card out.
+- With a disk in FLP1 at the start, the ROM of the card calls it `MDV1_`, to boot from it. `FLP_USE flp`
+  makes it `FLP1_` again.
+- A new disk: copy `releases/BLANK720.IMG`, mount it and use `FORMAT flp1_name`. The firmware cannot
+  make a file longer, so the image must have its 737,280 bytes already.
+- What is written goes to the SD card at once, sector by sector.
+- *Protect Floppies* write-protects the three drives.
+- High density disks do not work, as in the original card.
+- The speed is the real one: a turn (200 ms) for each side of a track.
+
+## CP/M-68K
+
+For [QL_CPM68K](https://github.com/alvaroalea/QL_CPM68K), by Álvaro Alea:
+
+1. Have `QL.ROM` and `QL.R01`, and leave *RAM* at 896K.
+2. Turn on *Hardware > OS Card (CP/M)*.
+3. Mount `cpm68k_boot.img` in FLP1 and reset. `A>` appears.
+
+The OS card puts 1 KB of RAM over the vectors of the ROM (`$000-$3FF`) and is switched by a write to
+`$3FE`. Leave it off for everything else.
+
+## Microdrives and QL-SD
+
+- *Load MDV1* and *Load MDV2* load MDV images in QLAY format (174,930 bytes), read only. *MDV Direction*
+  plays them backwards, for images with the sectors in ascending order.
+- *Mount QL-SD* takes a `.WIN` file. Without one, QL-SD sees the whole SD card. It needs its driver in
+  the upper 16 KB of `QL.ROM`.
+
+## OSD
+
+| Option | Notes |
+|---|---|
+| CPU Speed | QL (with the wait states of the video RAM), 16 or 21 MHz |
+| RAM | 896K, 640K, 128K or 4096K with the Gold Card. There is no Trump Card and no floppies with 4096K |
+| Trump Card | takes it out, for software that only runs on an unexpanded QL |
+| OS Card (CP/M) | 1 KB of RAM over the vectors |
+| Protect Floppies | write-protects the three drives |
+| MDV Direction, Eject MDV1 and MDV2 | microdrives |
+| Video Mode, Scanlines | PAL or NTSC; scanlines |
+
+Changes of RAM, Trump Card and OS Card work from the next reset. The LED lights with the microdrives,
+the floppies and the SD card.
+
+## HDMI (SiDi128)
+
+On the SiDi128 the core also gives picture and sound through the HDMI connector (ITE IT6613 transmitter),
+always at 31 kHz: 624 lines at 50 Hz, 42 MHz clock.
+
+- The ARM of the board configures the transmitter over I2C 1 or 2 s after the core is loaded. The core
+  waits in reset for 2.5 s at power-on (not after a reset from the OSD), so that its first screen can be seen.
+- The HDMI output has its own video chain (`rtl/hdmi_sidi128.sv`). The video timing never stops, so the TV
+  keeps its sync through a reset. It loses it when PAL is changed to NTSC, as the picture is another one.
+
+## Changes from the MiSTer core
+
+- Trump Card: `rtl/trump_fdc.sv` (WD1772, drive latch, three drives and track buffer) and, in
+  `rtl/ql_core.sv`, its ROM and the latches that show it at `$C0000` for the JS ROMs. It follows the
+  emulation by Álvaro Alea in [sQLux](https://github.com/alvaroalea/sQLux).
+- Every memory is in the SDRAM (`rtl/sdram_ql.sv`): RAM, screen, ROMs and microdrives. The MiSTer core
+  needs more than 400 KB of block RAM, which the MiST and the SiDi do not have.
+- Two microdrives.
+- Bit 5 of `$18021` is the 32,768 Hz signal of the ZX8302. On MiSTer it changes once a second, and
+  CP/M-68K measures its delays with it: the floppy never went on.
+- The line of the IPC is high after a reset; it did not answer until the system wrote to `$18002`.
+- Only the video RAM, the internal 128 KB and the I/O have wait states; the RAM of the cards has none, as
+  in the real one. The WD1772 needs it.
+- Speeds of 16 and 21 MHz in place of 16, 24 and 42 MHz.
+- The time of the board, if it has a clock.
+- The options of the OSD start at bit 16: the other QL cores use the same `QL.CFG` with another meaning
+  in the low bits.
+
+## Building
+
+```
+git clone --recursive https://github.com/rwmist-devel/QL_MiST.git
+```
+
+Each board has its project in `boards/<board>/` (`ql_<board>.qpf`):
+
+- Poseidon, SiDi128, SiDi: Quartus Prime Lite 17.0.
+- MiST: Quartus II 13.1 (the last one with Cyclone III).
+
+`tools/mkboards.py` writes the `pll.v` and the `.qsf` files; the timing constraints are common
+(`boards/ql.sdc`). GitHub Actions (`.github/workflows/build.yml`) builds the four boards.
+
+`sim/run_sdram.sh` tests the SDRAM controller against a model of the chip. `test/build.sh` and
+`sim/build.sh` prepare the simulation of the whole core (Verilator and GHDL).
+
+## Credits
+
+- **Till Harbaum**, **Sorgelig**, **Marcel Kilgus** and **Daniele Terdina**: the QL core.
+- **Ramón Martínez (rampa069)**: the port of the MiSTer core to the Poseidon.
+- **squidrpi** and **Gyorgy Szombathelyi**: the improvements of the MiST core, with its two microdrives.
+- **Álvaro Alea**: the emulation of the Trump Card in sQLux, the study of the card and CP/M-68K.
+- **Jorge Cwik** (fx68k) and **Arnim Läuger** (T48).
+- **mist-devel** and **Manuel Teira (teiram)**: mist-modules and the firmware.
+
+## Thanks
+
+- To the **[Retro-Wiki](https://www.retrowiki.es) FPGA-dev Team**.
+- To **Ron (RetroCripta)**, for his ideas and for testing the versions.
+
+## AI help and resources
+
+Parts of this port have been developed with the help of Claude (Anthropic): code, simulation and
+documentation. The access was provided by [Advanced Computer Trading, S.L.](https://www.actsl.com), which
+has authorised its publication. The design decisions, the integration, the hardware tests and the final
+review are the author's.
+
+## License
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU General
+Public License as published by the Free Software Foundation, either version 3 of the License, or (at your
+option) any later version. See [LICENSE](LICENSE). Third party files keep their own notices. The ROM
+`QL.R02` is by Marcel Kilgus and comes from the QL_MiSTer repository.
+
+## Disclaimer
+
+This project is provided "as is", without warranty of any kind. The authors are not liable for any damage
+that may come from its use; use it at your own risk.

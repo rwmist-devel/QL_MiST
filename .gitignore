@@ -1,0 +1,9 @@
+output_files/
+db/
+incremental_db/
+build_id.v
+*.qws
+*.bak
+greybox_tmp/
+sim/build/
+__pycache__/

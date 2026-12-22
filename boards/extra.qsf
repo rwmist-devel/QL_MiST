@@ -1,0 +1,16 @@
+# The SDRAM: commands, address and data from the registers of the pins, and the data of
+# the chip taken in the registers of the pins (clk84_cap)
+set_instance_assignment -name FAST_OUTPUT_REGISTER ON -to SDRAM_A[*]
+set_instance_assignment -name FAST_OUTPUT_REGISTER ON -to SDRAM_BA[*]
+set_instance_assignment -name FAST_OUTPUT_REGISTER ON -to SDRAM_DQ[*]
+set_instance_assignment -name FAST_OUTPUT_REGISTER ON -to SDRAM_DQML
+set_instance_assignment -name FAST_OUTPUT_REGISTER ON -to SDRAM_DQMH
+set_instance_assignment -name FAST_OUTPUT_REGISTER ON -to SDRAM_nRAS
+set_instance_assignment -name FAST_OUTPUT_REGISTER ON -to SDRAM_nCAS
+set_instance_assignment -name FAST_OUTPUT_REGISTER ON -to SDRAM_nWE
+set_instance_assignment -name FAST_OUTPUT_REGISTER ON -to SDRAM_nCS
+set_instance_assignment -name FAST_INPUT_REGISTER ON -to SDRAM_DQ[*]
+# The command and address registers of rtl/sdram_ql.sv must go to the I/O cells of the
+# pins: no synchronous clear/load, which those registers cannot take together
+set_instance_assignment -name ALLOW_SYNCH_CTRL_USAGE OFF -to "ql_core:ql_core|sdram_ql:sdram"
+set_instance_assignment -name AUTO_ROM_RECOGNITION OFF -to "ql_core:ql_core|sdram_ql:sdram"

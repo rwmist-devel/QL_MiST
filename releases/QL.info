@@ -1,0 +1,18 @@
+
+Sinclair QL
+Manufacturer: Sinclair
+Year:    1984
+Country: United Kingdom
+CPU:     68008 at 7.5 MHz
+         16 and 21 MHz
+Memory:  128K to 896K, 4 MB
+         with the Gold Card
+Video:   512x256 4 colors
+         256x256 8 colors
+Tapes:   2 microdrives
+Disks:   3 floppies of 720K
+         (Trump Card), QL-SD
+----------------------------
+Needs QL.ROM (OS) and QL.R01
+(ROM of the Trump Card) for
+the floppies
