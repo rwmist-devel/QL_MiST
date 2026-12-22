@@ -46,8 +46,8 @@ In the root of the SD card:
 The ROM of the Trump Card is copyrighted and is not in this repository. Dilwyn Jones keeps a copy
 in his QL pages:
 
-1. Open <https://dilwyn.theqlforum.com/qlrom/index.html> and download `tc219.zip`, in the list of
-   ROMs of disk interfaces.
+1. Open <https://www.sinclairql.net/djw/qlrom/index.html> and download `tc219.zip`, in the
+   section "Assorted ROM Images". It does not ask to register.
 2. Extract `tc219_bin` (32,768 bytes, MD5 `5b293218f719cfeef34c51dd6be77ba5`).
 3. Rename it to `QL.R01`, with no other extension, and copy it to the root of the SD, next to `QL.ROM`.
 4. Load the core. "Miracle Systems V2.19" and "Trump Card 896K RAM" appear at the top of the screen.

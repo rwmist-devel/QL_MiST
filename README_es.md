@@ -46,8 +46,8 @@ En la raíz de la SD:
 La ROM de la Trump Card tiene derechos de autor y no está en este repositorio. Dilwyn Jones guarda
 una copia en sus páginas del QL:
 
-1. Abre <https://dilwyn.theqlforum.com/qlrom/index.html> y descarga `tc219.zip`, en la lista de ROM
-   de interfaces de disco.
+1. Abre <https://www.sinclairql.net/djw/qlrom/index.html> y descarga `tc219.zip`, en el apartado
+   "Assorted ROM Images". No pide registrarse.
 2. Extrae `tc219_bin` (32.768 bytes, MD5 `5b293218f719cfeef34c51dd6be77ba5`).
 3. Cámbiale el nombre a `QL.R01`, sin ninguna otra extensión, y cópialo a la raíz de la SD, junto a
    `QL.ROM`.
