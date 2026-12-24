@@ -20,7 +20,8 @@
 // Shaeon (Carlos Palmero) for rwmist-devel. GPL v3 or later.
 //
 module trump_fdc #(
-	parameter CLK_MHZ = 84         // clocks per microsecond
+	parameter CLK_MHZ = 84,        // clocks per microsecond
+	parameter WIDE    = 0          // 1: the SD card gives 16 bits, first byte in [7:0] (MiSTer)
 )(
 	input             clk,
 	input             reset,
@@ -39,16 +40,16 @@ module trump_fdc #(
 	// images
 	input       [2:0] img_mounted,
 	input      [63:0] img_size,
-	input             wprot,        // every disk is write protected
+	input       [2:0] wprot,        // write protected disks
 
 	// SD card
 	output reg [31:0] sd_lba,
 	output reg  [2:0] sd_rd = 3'd0,
 	output reg  [2:0] sd_wr = 3'd0,
 	input             sd_ack,
-	input       [8:0] sd_buff_addr,
-	input       [7:0] sd_buff_dout,
-	output      [7:0] sd_buff_din,
+	input  [8-WIDE:0] sd_buff_addr,
+	input  [7+8*WIDE:0] sd_buff_dout,
+	output [7+8*WIDE:0] sd_buff_din,
 	input             sd_buff_wr,
 
 	output            led
@@ -81,6 +82,8 @@ reg  [6:0] ncyl[0:3];
 reg  [6:0] head[0:3];
 wire [6:0] cyl     = head[drv];
 wire       disk    = present[drv];
+wire [3:0] wprot4  = {1'b0, wprot};
+wire       disk_wp = disk && wprot4[drv];
 wire       turning = ctl[2] && disk;
 wire       on_disk = disk && (cyl < ncyl[drv]);
 wire       tr00    = drv_def && (cyl == 7'd0);
@@ -159,7 +162,7 @@ reg [12:0] fa;
 reg  [7:0] fd;
 wire [7:0] fq;
 reg        fwe;
-trump_trkbuf trkbuf(
+trump_trkbuf #(.WIDE(WIDE)) trkbuf(
 	.clk ( clk ),
 	.a_a ( {io_s0, sd_buff_addr} ), .d_a ( sd_buff_dout ),
 	.we_a( sd_buff_wr && sd_ack && io_rd ), .q_a ( sd_buff_din ),
@@ -220,7 +223,7 @@ wire       hold    = (st >= S_RGAP && st <= S_TAIL) || st == S_WT;
 wire       seeking = (st >= S_T1 && st <= S_T1VS);
 
 wire [7:0] status = type1 ?
-	{mo, disk && wprot, s5 && mo, rnf, 1'b0, tr00, index, busy} :
+	{mo, disk_wp, s5 && mo, rnf, 1'b0, tr00, index, busy} :
 	{mo, wp, 1'b0, rnf, 1'b0, lost, drq, busy};
 
 wire [13:0] rate = (cmd[1:0] == 2'd0) ? 14'd6000 : (cmd[1:0] == 2'd1) ? 14'd12000 :
@@ -298,7 +301,7 @@ always @(posedge clk) begin
 			st <= S_T1;
 		end else if (!cmd[6] || cmd[5:4] == 2'b11) begin
 			// Read Sector, Write Sector, Write Track
-			if ((cmd[6] || is_wr) && disk && wprot) begin
+			if ((cmd[6] || is_wr) && disk_wp) begin
 				wp <= 1'b1;
 				st <= S_DONE;
 			end else if (cmd[6]) begin
@@ -622,15 +625,48 @@ assign led = (ctl[2] && drv_def) || io_busy;
 
 endmodule
 
-// the 9 sectors of a track
-module trump_trkbuf(
+// the 9 sectors of a track; the side of the SD card (a) is of 8 or 16 bits
+module trump_trkbuf #(
+	parameter WIDE = 0
+)(
 	input             clk,
-	input      [12:0] a_a, a_b,
-	input       [7:0] d_a, d_b,
+	input [12-WIDE:0] a_a,
+	input      [12:0] a_b,
+	input [7+8*WIDE:0] d_a,
+	input       [7:0] d_b,
 	input             we_a, we_b,
-	output reg  [7:0] q_a, q_b
+	output [7+8*WIDE:0] q_a,
+	output      [7:0] q_b
 );
-reg [7:0] mem[0:4607] /* synthesis ramstyle = "no_rw_check" */;
+generate
+if (WIDE) begin : wide
+	reg odd = 1'b0;
+	wire [7:0] q0, q1;
+	always @(posedge clk) odd <= a_b[0];
+	assign q_b = odd ? q1 : q0;
+	trump_dpram #(12, 2304) even_m(clk, a_a, d_a[7:0],            we_a, q_a[7:0],            a_b[12:1], d_b, we_b && !a_b[0], q0);
+	trump_dpram #(12, 2304) odd_m (clk, a_a, d_a[7+8*WIDE:8*WIDE], we_a, q_a[7+8*WIDE:8*WIDE], a_b[12:1], d_b, we_b &&  a_b[0], q1);
+end else begin : narrow
+	trump_dpram #(13, 4608) bytes(clk, a_a, d_a, we_a, q_a, a_b, d_b, we_b, q_b);
+end
+endgenerate
+endmodule
+
+module trump_dpram #(
+	parameter AW = 13,
+	parameter WORDS = 4608
+)(
+	input               clk,
+	input      [AW-1:0] a_a,
+	input         [7:0] d_a,
+	input               we_a,
+	output reg    [7:0] q_a,
+	input      [AW-1:0] a_b,
+	input         [7:0] d_b,
+	input               we_b,
+	output reg    [7:0] q_b
+);
+reg [7:0] mem[0:WORDS-1] /* synthesis ramstyle = "no_rw_check" */;
 always @(posedge clk) begin
 	if (we_a) begin mem[a_a] <= d_a; q_a <= d_a; end
 	else q_a <= mem[a_a];

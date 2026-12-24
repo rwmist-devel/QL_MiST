@@ -3,6 +3,10 @@
 //
 // SDRAM controller for the QL on the MiST family (one 16-bit chip, 84 MHz, CAS latency 2).
 //
+// The size of the chip is in the parameters: ROWS and COLS are the bits of its rows (12 or 13)
+// and of its columns (8 to 10). 13 and 9 are a chip of 32 MB; 12 and 8, one of 8 MB.
+// An address is {bank, row, column}.
+//
 // Every operation takes 8 clocks (95 ns): activate, one or two reads (or a write) with
 // auto-precharge. The clients, by priority:
 //   - refresh, each time that "refresh" pulses
@@ -17,7 +21,11 @@
 //
 // Shaeon (Carlos Palmero) for rwmist-devel. GPL v3 or later.
 //
-module sdram_ql
+module sdram_ql #(
+	parameter ROWS = 13,
+	parameter COLS = 9,
+	parameter AW   = ROWS + COLS + 2       // not to be set
+)
 (
 	inout  [15:0]     SDRAM_DQ,
 	output reg [12:0] SDRAM_A,
@@ -37,7 +45,7 @@ module sdram_ql
 
 	// CPU: "rd"/"wr" while the cycle lasts, "ds" when the data and the strobes are good.
 	// a = word address
-	input      [23:0] cpu_a,
+	input    [AW-1:0] cpu_a,
 	input      [15:0] cpu_d,
 	input             cpu_rd,
 	input             cpu_wr,
@@ -46,12 +54,12 @@ module sdram_ql
 	output reg        cpu_dtack = 1'b0,
 
 	// video: a change of vid_req asks for a word
-	input      [23:0] vid_a,
+	input    [AW-1:0] vid_a,
 	input             vid_req,
 	output reg [15:0] vid_q,
 
 	// aux: a change of aux_req asks for an access; it is done when aux_ack is equal to it
-	input      [23:0] aux_a,
+	input    [AW-1:0] aux_a,
 	input      [15:0] aux_d,
 	input             aux_we,
 	input             aux_req,
@@ -90,20 +98,20 @@ reg [14:0] start = 15'd0;           // start-up: 200 us, precharge, 8 refresh, m
 reg        ref_pend = 1'b0;
 reg        vid_ack = 1'b0, aux_req_op = 1'b0;
 
-reg  [8:0] col;
+reg [COLS-1:0] col;
 reg        op_we;
 reg [15:0] op_d;
 reg  [1:0] op_dqm;
 
 // write buffer
 reg        wb_full = 1'b0, wb_wait = 1'b0;
-reg [23:0] wb_a;
+reg [AW-1:0] wb_a;
 reg [15:0] wb_d;
 reg  [1:0] wb_ds;
 
 // the second word of the last read
 reg        cache_ok = 1'b0;
-reg [23:0] cache_a;
+reg [AW-1:0] cache_a;
 reg [15:0] cache_d;
 
 wire vid_pend = vid_req ^ vid_ack;
@@ -168,10 +176,11 @@ always @(posedge clk) begin
 		case (t)
 		3'd0: begin
 			op <= OP_NONE;
+			if (ROWS < 13) SDRAM_A[12] <= 1'b0;
 			{SDRAM_DQMH, SDRAM_DQML} <= 2'b11;
 			if (vid_pend) begin
 				op <= OP_VID;  t <= 3'd1;  cmd <= CMD_ACTIVE;
-				{SDRAM_BA, SDRAM_A, col} <= vid_a;
+				{SDRAM_BA, SDRAM_A[ROWS-1:0], col} <= vid_a;
 				op_we <= 1'b0;
 				vid_ack <= vid_req;
 			end else if (ref_pend) begin
@@ -180,13 +189,13 @@ always @(posedge clk) begin
 				ref_pend <= refresh;
 			end else if (aux_pend) begin
 				op <= OP_AUX;  t <= 3'd1;  cmd <= CMD_ACTIVE;
-				{SDRAM_BA, SDRAM_A, col} <= aux_a;
+				{SDRAM_BA, SDRAM_A[ROWS-1:0], col} <= aux_a;
 				op_we <= aux_we;  op_d <= aux_d;  op_dqm <= 2'b00;
 				aux_req_op <= aux_req;
 				if (aux_we) cache_ok <= 1'b0;
 			end else if (wb_full) begin
 				op <= OP_CPUW;  t <= 3'd1;  cmd <= CMD_ACTIVE;
-				{SDRAM_BA, SDRAM_A, col} <= wb_a;
+				{SDRAM_BA, SDRAM_A[ROWS-1:0], col} <= wb_a;
 				op_we <= 1'b1;  op_d <= wb_d;  op_dqm <= ~wb_ds;
 				wb_full <= 1'b0;
 			end else if (cpu_rd && !cpu_dtack) begin
@@ -195,17 +204,18 @@ always @(posedge clk) begin
 					cpu_dtack <= 1'b1;
 				end else begin
 					op <= OP_CPUR;  t <= 3'd1;  cmd <= CMD_ACTIVE;
-					{SDRAM_BA, SDRAM_A, col} <= cpu_a;
+					{SDRAM_BA, SDRAM_A[ROWS-1:0], col} <= cpu_a;
 					op_we    <= 1'b0;
 					cache_ok <= 1'b0;
-					cache_a  <= {cpu_a[23:9], cpu_a[8:0] + 9'd1};
+					cache_a  <= {cpu_a[AW-1:COLS], cpu_a[COLS-1:0] + 1'd1};
 				end
 			end
 		end
 
 		3'd2: if (op != OP_REF) begin
-			SDRAM_A <= {4'b0000, col};                 // A10 = 1: auto-precharge
-			SDRAM_A[10] <= (op != OP_CPUR);
+			SDRAM_A <= 13'd0;
+			SDRAM_A[COLS-1:0] <= col;
+			SDRAM_A[10] <= (op != OP_CPUR);            // A10 = 1: auto-precharge
 			{SDRAM_DQMH, SDRAM_DQML} <= op_we ? op_dqm : 2'b00;
 			cmd    <= op_we ? CMD_WRITE : CMD_READ;
 			dq_oe  <= op_we;
@@ -213,7 +223,8 @@ always @(posedge clk) begin
 		end
 
 		3'd3: if (op == OP_CPUR) begin
-			SDRAM_A <= {4'b0010, cache_a[8:0]};
+			SDRAM_A <= 13'h0400;
+			SDRAM_A[COLS-1:0] <= cache_a[COLS-1:0];
 			cmd     <= CMD_READ;
 		end
 

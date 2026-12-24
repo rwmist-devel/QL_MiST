@@ -1,4 +1,4 @@
-module tb_core(
+module tb_core #(parameter ROWS = 13, COLS = 9, BANK_ROM = 1, BANK_MDV = 2) (
 	input clk,
 	input locked, input reset_in,
 	input [1:0] opt_speed, input [1:0] opt_ram, input opt_trump_off, input opt_oscard, input opt_wprot,
@@ -12,8 +12,8 @@ module tb_core(
 wire [15:0] dq; wire [12:0] A; wire [1:0] BA; wire dqmh, dqml, ncs, nwe, nras, ncas;
 wire [15:0] cq;
 assign dq = core.sdram.dq_oe ? 16'hzzzz : cq;
-sdram_chip chip(.clk(~clk), .ncs(ncs), .nras(nras), .ncas(ncas), .nwe(nwe), .ba(BA), .a(A), .dqm({dqmh, dqml}), .d(core.sdram.dq_out), .q(cq));
-ql_core core(
+sdram_chip #(.ROWS(ROWS), .COLS(COLS)) chip(.clk(~clk), .ncs(ncs), .nras(nras), .ncas(ncas), .nwe(nwe), .ba(BA), .a(A), .dqm({dqmh, dqml}), .d(core.sdram.dq_out), .q(cq));
+ql_core #(.SDRAM_ROWS(ROWS), .SDRAM_COLS(COLS), .BANK_ROM(BANK_ROM), .BANK_MDV(BANK_MDV)) core(
 	.clk(clk), .clk_cap(~clk), .pll_locked(locked), .reset_in(reset_in),
 	.SDRAM_DQ(dq), .SDRAM_A(A), .SDRAM_DQMH(dqmh), .SDRAM_DQML(dqml), .SDRAM_BA(BA), .SDRAM_nCS(ncs), .SDRAM_nWE(nwe), .SDRAM_nRAS(nras), .SDRAM_nCAS(ncas),
 	.opt_speed(opt_speed), .opt_ram(opt_ram), .opt_ntsc(1'b0), .opt_trump_off(opt_trump_off), .opt_oscard(opt_oscard), .opt_wprot(opt_wprot), .opt_qs_off(1'b0), .opt_qs_2mhz(1'b0), .ay_a(ay_a), .ay_b(ay_b), .ay_c(ay_c),

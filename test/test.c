@@ -24,8 +24,8 @@ static u16 xfer(u8 cmd, u8 *p, int wr, u16 len) {
 	return d5 + 1;           /* bytes that are left */
 }
 static u16 seek(u8 c) { u8 s; if (c == 0) { FDC[0] = 0x08; s = fwait(); return !(s & 4); } FDC[3] = c; FDC[0] = 0x1a; s = fwait(); return s & 0x10 || FDC[1] != c; }
-static u16 rd(u8 s, u8 *p) { FDC[2] = s; if (xfer(0x88, p, 0, 512)) { return 0x100 | fwait(); } return fwait() & 0x7f; }
-static u16 wr(u8 s, u8 *p) { FDC[2] = s; if (xfer(0xAA, p, 1, 512)) { return 0x100 | fwait(); } return fwait() & 0x7f; }
+static u16 rd(u8 s, u8 *p) { FDC[2] = s; if (xfer(0x88, p, 0, 512)) { return 0x100 | (fwait() & 0x7f); } return fwait() & 0x7f; }
+static u16 wr(u8 s, u8 *p) { FDC[2] = s; if (xfer(0xAA, p, 1, 512)) { return 0x100 | (fwait() & 0x7f); } return fwait() & 0x7f; }
 /* sector contents made by the test bench: LBA (2 bytes), then byte i = i ^ lba */
 static u16 chk(u8 *p, u16 lba, u8 x) { u16 i; if (p[0] != (u8)(lba >> 8) || p[1] != (u8)lba) return 1; for (i = 2; i < 512; i++) if (p[i] != (u8)(i ^ lba ^ x)) return 2; return 0; }
 static void mk(u8 *p, u16 lba, u8 x) { u16 i; p[0] = lba >> 8; p[1] = lba; for (i = 2; i < 512; i++) p[i] = i ^ lba ^ x; }

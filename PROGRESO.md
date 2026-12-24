@@ -56,6 +56,15 @@ Organización: rwmist-devel. Submódulos: QL_MiSTer@1844a2a (20260603) y mist-mo
 - LE y holgura de setup/hold: MiST 13.726 (0,565/0,141), SiDi 13.603 (0,483/0,146), SiDi128 14.841 (0,039/0,101),
   Poseidon 13.699 (1,465/0,094).
 
+## 24/12: lo que pidió Manuel Teira (port a Calypso)
+- Parámetros de ql_core: SDRAM_ROWS, SDRAM_COLS, BANK_ROM, BANK_MDV (sdram_ql: ROWS, COLS). Con 12, 8, 2 y 3, los 8 MB de
+  la Calypso; sim/run_sdram.sh (ROWS=12 COLS=8) y sim/build.sh (SDRAM8=1) lo prueban.
+- El aviso "No floppies: QL.R01 is missing" sale también con las ROM JS: se ve en la ventana de $C0000, como la Trump
+  Card, y la ventana se cierra cuando la ROM mira en $C4000.
+- test/test.c: rd() y wr() no quitaban el bit del motor cuando la orden falla; la prueba 12 daba 3 con el core bien.
+- trump_fdc: WIDE = 1 para la SD de 16 bits de MiSTer; wprot por unidad.
+- Holgura de setup/hold: MiST 0,652/0,087, SiDi 0,509/0,141, SiDi128 0,342/0,135, Poseidon 1,597/0,083.
+
 ## Pendiente
 - QSound en las placas. Demo Quantum Leap (ql68k.mdv) y CP/M-68K con la QSound puesta: sin probar.
 - Con la ROM tc219: arranca y DIR va en simulación; el usuario confirma que ya le funciona (22/12).

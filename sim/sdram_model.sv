@@ -1,7 +1,8 @@
-// Model of the 32 MB SDRAM (13-bit rows, 9-bit columns) with checks of its times (grade 6, CAS latency 2)
+// Model of the SDRAM (32 MB: 13-bit rows, 9-bit columns; 8 MB: 12 and 8) with checks of its times (grade 6, CAS latency 2)
 `timescale 1ps/1ps
 module sdram_model (
     input clk, cke, ncs, nras, ncas, nwe, input [1:0] ba, input [12:0] a, input [1:0] dqm, inout [15:0] dq, input dq_driven, output int errors);
+    parameter ROWS = 13, COLS = 9;
     parameter TCK = 11905, tRCD = 18000, tRP = 18000, tRAS = 42000, tRC = 60000, tRRD = 12000, tRFC = 60000, tAC = 6000, tOH = 2500, tHZ = 6000, tLZ = 1000;
     reg [15:0] mem[0:16777215];
     reg open[4]; reg [12:0] row[4]; longint t_act[4], t_pre[4], t_wr[4], t_ref = -1000000, t_any = -1000000, last_ref = 0; int refs = 0; longint max_ref = 0;
@@ -22,13 +23,15 @@ module sdram_model (
             3'b011: begin
                 if (open[ba]) bad("ACT with the bank open");
                 if (now - t_pre[ba] < tRP) bad("tRP"); if (now - t_act[ba] < tRC) bad("tRC"); if (now - t_any < tRRD) bad("tRRD"); if (now - t_ref < tRFC) bad("tRFC");
+                if (ROWS < 13 && a[12]) bad("row out of the chip");
                 open[ba] = 1; row[ba] = a; t_act[ba] = now; t_any = now; end
             3'b101, 3'b100: begin
                 if (!open[ba]) bad("access with the bank closed"); if (now - t_act[ba] < tRCD) bad("tRCD");
-                if (nwe) begin v1 = 1; p1 = mem[{ba, row[ba], a[8:0]}]; if (dqm != 0) bad("DQM in a read"); if (a[10]) begin open[ba] = 0; t_pre[ba] = now + TCK; if (t_pre[ba] - t_act[ba] < tRAS) t_pre[ba] = t_act[ba] + tRAS; end end
+                if (|(a[9:0] >> COLS)) bad("column out of the chip");
+                if (nwe) begin v1 = 1; p1 = mem[{ba, row[ba][ROWS-1:0], a[COLS-1:0]}]; if (dqm != 0) bad("DQM in a read"); if (a[10]) begin open[ba] = 0; t_pre[ba] = now + TCK; if (t_pre[ba] - t_act[ba] < tRAS) t_pre[ba] = t_act[ba] + tRAS; end end
                 else begin
                     if (oe) bad("write with the chip driving"); if (^dq === 1'bx) bad("write of unknown data");
-                    if (!dqm[0]) mem[{ba, row[ba], a[8:0]}][7:0] = dq[7:0]; if (!dqm[1]) mem[{ba, row[ba], a[8:0]}][15:8] = dq[15:8];
+                    if (!dqm[0]) mem[{ba, row[ba][ROWS-1:0], a[COLS-1:0]}][7:0] = dq[7:0]; if (!dqm[1]) mem[{ba, row[ba][ROWS-1:0], a[COLS-1:0]}][15:8] = dq[15:8];
                     if (a[10]) begin open[ba] = 0; t_pre[ba] = now + 2*TCK; end end end
             3'b010: for (int i = 0; i < 4; i++) if (a[10] || ba == i) begin open[i] = 0; t_pre[i] = now; end
             3'b001: begin

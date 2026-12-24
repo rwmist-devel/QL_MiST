@@ -14,7 +14,7 @@ cores for these boards had floppies.
 | | Poseidon | SiDi128 | MiST | SiDi |
 |---|---|---|---|---|
 | FPGA | EP4CGX150 | 10CL120 | EP3C25 | EP4CE22 |
-| Logic elements | 13,699 (9%) | 14,841 (12%) | 13,726 (56%) | 13,603 (61%) |
+| Logic elements | 13,674 (9%) | 14,848 (12%) | 13,765 (56%) | 13,631 (61%) |
 | Video | 6-bit VGA | 8-bit VGA | 6-bit VGA | 6-bit VGA |
 | Audio | I2S | I2S | sigma-delta | sigma-delta |
 | HDMI | – | yes, with sound | – | – |
@@ -117,6 +117,8 @@ of the QL with music use it.
 
 - *Load MDV1* and *Load MDV2* load MDV images in QLAY format (174,930 bytes), read only. *MDV Direction*
   plays them backwards, for images with the sectors in ascending order.
+- With the driver of the QL-SD in `QL.ROM`, the QL starts from the SD card and not from the microdrive after F1:
+  type `LRUN mdv1_boot`.
 - *Mount QL-SD* takes a `.WIN` file. Without one, QL-SD sees the whole SD card. It needs its driver in
   the upper 16 KB of `QL.ROM`.
 
@@ -181,6 +183,11 @@ Each board has its project in `boards/<board>/` (`ql_<board>.qpf`):
 `tools/mkboards.py` writes the `pll.v` and the `.qsf` files; the timing constraints are common
 (`boards/ql.sdc`). GitHub Actions (`.github/workflows/build.yml`) builds the four boards.
 
+`ql_core` takes the size of the SDRAM as parameters, for boards with another chip: `SDRAM_ROWS` and `SDRAM_COLS`
+(bits of the rows and the columns; 13 and 9, 32 MB, by default), `BANK_ROM` and `BANK_MDV` (banks of the ROMs and
+of the microdrives; 1 and 2). With 8 MB: 12, 8, 2 and 3. The [port to the Calypso](https://github.com/teiram/calypso-ports)
+of Manuel Teira has such a chip.
+
 `sim/run_sdram.sh` tests the SDRAM controller against a model of the chip. `test/build.sh` and
 `sim/build.sh` prepare the simulation of the whole core (Verilator and GHDL).
 
@@ -193,7 +200,8 @@ Each board has its project in `boards/<board>/` (`ql_<board>.qpf`):
   clone of the QSound and its documentation.
 - **Jose Tejada (jotego)**: JT49, the AY-3-8910.
 - **Jorge Cwik** (fx68k) and **Arnim Läuger** (T48).
-- **mist-devel** and **Manuel Teira (teiram)**: mist-modules and the firmware.
+- **mist-devel** and **Manuel Teira (teiram)**: mist-modules and the firmware. Manuel also brought this core to the
+  Calypso, and found the error of a test and the missing notice with the JS ROM.
 
 ## Thanks
 

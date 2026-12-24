@@ -10,7 +10,15 @@
 //
 // Shaeon (Carlos Palmero) for rwmist-devel. GPL v3 or later.
 //
-module ql_core
+module ql_core #(
+	// the SDRAM: bits of its rows and columns, and the bank of the ROMs and the one of the
+	// microdrives. The RAM starts in bank 0 and takes up to 4 MB: with the 8 MB of 12 rows and
+	// 8 columns that is banks 0 and 1, so BANK_ROM = 2 and BANK_MDV = 3
+	parameter       SDRAM_ROWS = 13,
+	parameter       SDRAM_COLS = 9,
+	parameter [1:0] BANK_ROM   = 2'd1,
+	parameter [1:0] BANK_MDV   = 2'd2
+)
 (
 	input             clk,            // 84 MHz
 	input             clk_cap,        // clk + 7.5 ns
@@ -251,6 +259,8 @@ wire a_gcram2 = gc_en && (a[23:14] == 10'h007) && !a_gcio;// $1C100-$1FFFF
 wire a_gcboot = gc_en && !shadow && (a[23:16] == 8'h04);  // copy of the boot ROM
 wire a_gcos   = gc_en && (a[23:16] == 8'h40);             // copy of the OS
 
+localparam AW = SDRAM_ROWS + SDRAM_COLS + 2;   // address of a word: bank, row and column
+
 // Trump Card
 reg  p13 = 1'b1, p16 = 1'b1;
 wire a_tcrom  = tc_en && (a[23:15] == 9'h002);            // $10000-$17FFF
@@ -264,13 +274,15 @@ wire a_tcwin  = tc_en && !p13 && (a[23:15] == 9'h018);    // $C0000-$C7FFF
 reg  qs_c8 = 1'b0;
 always @(posedge clk)
 	if (reset) qs_c8 <= 1'b0;
-	else if (rd_stb && a_tcwin) qs_c8 <= 1'b1;
+	else if (rd_stb && (a_tcwin || a_ntwin)) qs_c8 <= 1'b1;
 wire a_qs     = qs_en && (a[23:14] == 10'h030 || (qs_c8 && a[23:14] == 10'h032));
-wire a_qsrom  = a_qs && !a[13] && !a_tcwin;
+wire a_qsrom  = a_qs && !a[13] && !a_tcwin && !a_ntwin;
 wire a_qsio   = a_qs &&  a[13];
 
-// Without its ROM, a header with nothing but a name is there: the OS writes it when it starts
-wire a_note   = note_en && (a[23:15] == 9'h002);
+// Without its ROM, a header with nothing but a name is there: the OS writes it when it starts.
+// The JS ROMs find it in the window, as they do with the card
+wire a_ntwin  = note_en && !p13 && (a[23:15] == 9'h018);
+wire a_note   = (note_en && (a[23:15] == 9'h002)) || a_ntwin;
 reg  [15:0] note_q;
 always @(posedge clk) case (a[14:1])
 	14'd0:  note_q <= 16'h4AFB;  14'd1:  note_q <= 16'h0001;
@@ -309,11 +321,16 @@ always @(posedge clk)
 	if (reset) begin
 		p13 <= 1'b1;
 		p16 <= 1'b1;
-	end else if (stb && tc_en) begin
-		if (a_tcrom) begin
+	end else if (stb && (tc_en || note_en)) begin
+		if (a[23:15] == 9'h002) begin
 			p13 <= 1'b1;
 			if (!a[14]) p16 <= 1'b0;
 		end else if (a_ext && p16) p13 <= 1'b0;
+		// nothing goes from the name to $10000: its window closes when the OS looks at $C4000
+		else if (a_ntwin && a[14]) begin
+			p13 <= 1'b1;
+			p16 <= 1'b0;
+		end
 	end
 
 // The latch of the OS card changes with each write to $3FE
@@ -321,9 +338,9 @@ always @(posedge clk)
 	if (reset) os_latch <= 1'b0;
 	else if (wr_stb && a_low && act_ds[1] && a[9:1] == 9'h1FF) os_latch <= ~os_latch;
 
-// where each thing is in the SDRAM (words): RAM in bank 0, ROMs in bank 1, microdrives in 2
+// where each thing is in the SDRAM (words): RAM from bank 0, ROMs in BANK_ROM, microdrives in BANK_MDV
 localparam [1:0] R_OS = 2'd0, R_TC = 2'd1, R_GC = 2'd2, R_QS = 2'd3;
-wire ram_sel  = (a_bram || a_xram || a_gcram1 || a_gcram2) && !a_tcwin;
+wire ram_sel  = (a_bram || a_xram || a_gcram1 || a_gcram2) && !a_tcwin && !a_ntwin;
 wire low_rd   = a_low && os_latch;
 wire gc_first = a_gcboot || (a_rom && gc_en && !shadow);
 wire rom_ok   = a_tcrom || a_tcwin || gc_first || a_gcos || a_osrom || (a_ext && os_ext) || a_qsrom;
@@ -331,7 +348,9 @@ wire ram_rd   = (ram_sel && !a_gcboot) || low_rd || (gc_en && shadow && a_osrom)
 wire ram_wr   = ram_sel || a_low  || (gc_en && !shadow && a_osrom);
 wire [1:0] rom_sel = (a_tcrom || a_tcwin) ? R_TC : a_qsrom ? R_QS : gc_first ? R_GC : R_OS;
 wire sd_rsel  = (ram_rd || rom_ok) && !a_qlio;
-wire [23:0] sd_a = (act_was || ram_rd) ? {2'b00, a[22:1]} : {2'b01, 5'd0, rom_sel, a[15:13] & {3{!a_qsrom}}, a[12:1]};
+wire [AW-1:0] ram_a = a[22:1];
+wire [AW-3:0] rom_a = {rom_sel, a[15:13] & {3{!a_qsrom}}, a[12:1]};
+wire [AW-1:0] sd_a  = (act_was || ram_rd) ? ram_a : {BANK_ROM, rom_a};
 
 wire [15:0] sd_q;
 wire        sd_dtack;
@@ -388,24 +407,28 @@ end
 
 // files and microdrives share a port
 reg         aux_req = 1'b0, aux_we = 1'b0;
-reg  [23:0] aux_a;
+reg  [AW-1:0] aux_a;
 reg  [15:0] aux_d;
 wire        aux_ack;
 wire [15:0] aux_q;
 reg         dl_pend = 1'b0;
-reg  [23:0] dl_a;
+reg  [AW-1:0] dl_a;
 reg  [15:0] dl_d;
 wire [16:0] mdv1_a, mdv2_a;
 wire        mdv1_req, mdv2_req;
 reg         mdv1_ack = 1'b0, mdv2_ack = 1'b0;
 reg   [1:0] aux_who = 2'd0;
 reg  [15:0] mdv1_q, mdv2_q;
+wire [AW-3:0] dl_rom  = {(f_trump || ioctl_addr[16]) ? R_TC : f_gc ? R_GC : f_qs ? R_QS : R_OS, ioctl_addr[15:1]};
+wire [AW-3:0] dl_mdv  = {f_mdv2, ioctl_addr[17:1]};
+wire [AW-3:0] mdv1_sa = {1'b0, mdv1_a};
+wire [AW-3:0] mdv2_sa = {1'b1, mdv2_a};
+wire [AW-1:0] vid_sa  = {7'h02, video_a};        // $20000
 always @(posedge clk) begin
 	if (ioctl_wr && (f_rom ? (ioctl_addr[24:16] == 9'd0 || (f_os && ioctl_addr[24:15] == 10'd2)) : ((f_mdv1 || f_mdv2) && ioctl_addr[24:18] == 7'd0))) begin
 		dl_pend <= 1'b1;
 		dl_d    <= {ioctl_dout[7:0], ioctl_dout[15:8]};
-		dl_a    <= f_rom ? {2'b01, 5'd0, (f_trump || ioctl_addr[16]) ? R_TC : f_gc ? R_GC : f_qs ? R_QS : R_OS, ioctl_addr[15:1]} :
-		                   {2'b10, 4'd0, f_mdv2, ioctl_addr[17:1]};
+		dl_a    <= f_rom ? {BANK_ROM, dl_rom} : {BANK_MDV, dl_mdv};
 	end
 	if (!sdram_ready) begin
 		aux_who <= 2'd0;
@@ -422,13 +445,13 @@ always @(posedge clk) begin
 				dl_pend <= 1'b0;
 				aux_who <= 2'd3;
 			end else if (mdv1_req != mdv1_ack) begin
-				aux_a    <= {2'b10, 5'd0, mdv1_a};
+				aux_a    <= {BANK_MDV, mdv1_sa};
 				aux_we   <= 1'b0;
 				aux_req  <= ~aux_req;
 				mdv1_ack <= mdv1_req;
 				aux_who  <= 2'd1;
 			end else if (mdv2_req != mdv2_ack) begin
-				aux_a    <= {2'b10, 5'd1, mdv2_a};
+				aux_a    <= {BANK_MDV, mdv2_sa};
 				aux_we   <= 1'b0;
 				aux_req  <= ~aux_req;
 				mdv2_ack <= mdv2_req;
@@ -438,7 +461,7 @@ always @(posedge clk) begin
 	end
 end
 
-sdram_ql sdram
+sdram_ql #(.ROWS(SDRAM_ROWS), .COLS(SDRAM_COLS)) sdram
 (
 	.SDRAM_DQ   ( SDRAM_DQ    ),
 	.SDRAM_A    ( SDRAM_A     ),
@@ -461,7 +484,7 @@ sdram_ql sdram
 	.cpu_ds     ( act_wr ? act_ds : 2'b00 ),
 	.cpu_q      ( sd_q        ),
 	.cpu_dtack  ( sd_dtack    ),
-	.vid_a      ( {9'h002, video_a} ),        // $20000
+	.vid_a      ( vid_sa      ),
 	.vid_req    ( vid_req     ),
 	.vid_q      ( video_d     ),
 	.aux_a      ( aux_a       ),
@@ -620,7 +643,7 @@ trump_fdc trump_fdc
 	.dout         ( fdc_q            ),
 	.img_mounted  ( img_mounted[3:1] ),
 	.img_size     ( img_size         ),
-	.wprot        ( opt_wprot        ),
+	.wprot        ( {3{opt_wprot}}   ),
 	.sd_lba       ( fdc_lba          ),
 	.sd_rd        ( fdc_rd           ),
 	.sd_wr        ( fdc_wr           ),
