@@ -72,3 +72,19 @@ Organización: rwmist-devel. Submódulos: QL_MiSTer@1844a2a (20260603) y mist-mo
 - SMSQ/E con el modo de 4 MB.
 - HDMI de la SiDi128.
 - Disquetes de alta densidad y Gold Card con disquetera: no están.
+
+## 31/12/2026: escrituras en la SD
+- rtl/user_io_sd.v (el de SharpMZ800_MiST): fija la imagen y el bloque 3 relojes antes de dar la orden al ARM, convierte en
+  lectura una escritura a una unidad sin fichero (el firmware escribiría en la propia tarjeta si es la 0) y anula la que
+  esté esperando si cambia el disco.
+- QL-SD: sin imagen montada no hay tarjeta (card_on en ql_core.sv). Antes daba acceso directo a la SD de la placa.
+- Simulado con Minerva y el driver 0.07 de la QL-SD, 128K: sin imagen, `dir win1_` responde "not found"; con una imagen en
+  blanco lee los mismos 2 bloques que antes. No simulado: escrituras por la QL-SD y arranque desde ella con este cambio.
+- SiDi: SEED 3, con la 1 faltaban 0,03 ns.
+- Compilación (31/12, Quartus 17.0.2; MiST con 13.1.4):
+
+| | MiST | SiDi | SiDi128 | Poseidon |
+|---|---|---|---|---|
+| Elementos lógicos | 13.831 (56 %) | 13.660 (61 %) | 14.878 (12 %) | 13.769 (9 %) |
+| Bloques de memoria M9K | 26 de 66 | 26 de 66 | 33 de 432 | 26 de 720 |
+| Peor setup / hold | 0,61 / 0,12 ns | 0,25 / 0,12 ns | 0,06 / 0,12 ns | 1,66 / 0,10 ns |

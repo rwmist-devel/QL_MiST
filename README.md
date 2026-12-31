@@ -119,8 +119,8 @@ of the QL with music use it.
   plays them backwards, for images with the sectors in ascending order.
 - With the driver of the QL-SD in `QL.ROM`, the QL starts from the SD card and not from the microdrive after F1:
   type `LRUN mdv1_boot`.
-- *Mount QL-SD* takes a `.WIN` file. Without one, QL-SD sees the whole SD card. It needs its driver in
-  the upper 16 KB of `QL.ROM`.
+- *Mount QL-SD* takes a `.WIN` file, or an image of a whole SD card. Without one, QL-SD has no card. It needs its
+  driver in the upper 16 KB of `QL.ROM`.
 
 ## OSD
 
@@ -151,6 +151,9 @@ always at 31 kHz: 624 lines at 50 Hz, 42 MHz clock.
 
 ## Changes from the MiSTer core
 
+- Safe writes to the SD card (`rtl/user_io_sd.v`): no write goes to a drive without an image, and one that was waiting when
+  you change the disk is not done in the new one.
+- Without an image in *Mount QL-SD*, the QL-SD has no card. Before, it saw the whole SD card of the board, with writes.
 - Trump Card: `rtl/trump_fdc.sv` (WD1772, drive latch, three drives and track buffer) and, in
   `rtl/ql_core.sv`, its ROM and the latches that show it at `$C0000` for the JS ROMs. It follows the
   emulation by Álvaro Alea in [sQLux](https://github.com/alvaroalea/sQLux).

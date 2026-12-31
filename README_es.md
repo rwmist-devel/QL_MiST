@@ -120,8 +120,8 @@ usan las demos de QL con música.
   *MDV Direction* las recorre al revés si tienen los sectores en orden ascendente.
 - Con el driver de la QL-SD en `QL.ROM`, tras pulsar F1 el QL arranca de la tarjeta SD y no del microdrive: escribe
   `LRUN mdv1_boot`.
-- *Mount QL-SD* monta un fichero `.WIN`. Sin fichero, la QL-SD ve la tarjeta SD entera. Hace falta
-  su driver en los 16 KB altos de `QL.ROM`.
+- *Mount QL-SD* monta un fichero `.WIN` o la imagen de una tarjeta SD entera. Sin fichero, la QL-SD no tiene tarjeta.
+  Hace falta su driver en los 16 KB altos de `QL.ROM`.
 
 ## OSD
 
@@ -153,6 +153,9 @@ siempre a 31 kHz: 624 líneas a 50 Hz, reloj de 42 MHz.
 
 ## Cambios respecto al core de MiSTer
 
+- Escritura segura en la SD (`rtl/user_io_sd.v`): ninguna escritura va a una unidad sin imagen, y la que esté esperando al
+  cambiar de disco no se hace en el nuevo.
+- Sin una imagen en *Mount QL-SD*, la QL-SD no tiene tarjeta. Antes veía la SD entera de la placa, con escritura.
 - Trump Card: `rtl/trump_fdc.sv` (WD1772, latch de unidades, tres disqueteras y búfer de pista) y,
   en `rtl/ql_core.sv`, su ROM y los latches que la muestran en `$C0000` para las ROM JS. Sigue
   la emulación de Álvaro Alea en [sQLux](https://github.com/alvaroalea/sQLux).

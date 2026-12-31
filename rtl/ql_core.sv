@@ -602,6 +602,19 @@ wire  [2:0] fdc_rd, fdc_wr;
 wire  [7:0] card_din, fdc_din;
 wire        card_ack, fdc_ack;
 
+// Without an image there is no card: sd_card would give the SD card of the board, with writes
+reg card_there = 1'b0;
+reg card_on = 1'b0;
+reg card_mnt = 1'b0;
+always @(posedge clk) begin
+	card_mnt <= img_mounted[0];
+	if (img_mounted[0] && !card_mnt) card_there <= |img_size;
+	if (!card_there) card_on <= 1'b0;
+	else if (ql_sd_cs1) card_on <= 1'b1;
+end
+wire card_miso;
+assign ql_sd_miso = card_miso | ~card_on;
+
 sd_card sd_card
 (
 	.clk_sys      ( clk            ),
@@ -620,10 +633,10 @@ sd_card sd_card
 	.sd_buff_din  ( card_din       ),
 	.sd_buff_addr ( sd_buff_addr   ),
 	.allow_sdhc   ( 1'b1           ),
-	.sd_cs        ( ql_sd_cs1      ),
+	.sd_cs        ( ql_sd_cs1 | ~card_on ),
 	.sd_sck       ( ql_sd_clk      ),
 	.sd_sdi       ( ql_sd_mosi     ),
-	.sd_sdo       ( ql_sd_miso     )
+	.sd_sdo       ( card_miso      )
 );
 
 // ---------------------------------------------------------------- floppies

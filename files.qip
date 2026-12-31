@@ -5,6 +5,7 @@ set_global_assignment -name SEARCH_PATH $::quartus(qip_path)
 set_global_assignment -name SEARCH_PATH [file join $::quartus(qip_path) rtl]
 set_global_assignment -name SEARCH_PATH [file join $::quartus(qip_path) QL_MiSTer/rtl/fx68k]
 set_global_assignment -name QIP_FILE [file join $::quartus(qip_path) mist-modules/mist.qip]
+set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) rtl/user_io_sd.v]
 set_global_assignment -name QIP_FILE [file join $::quartus(qip_path) QL_MiSTer/rtl/T48/T8049.qip]
 set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) QL_MiSTer/rtl/fx68k/fx68k.sv]
 set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) QL_MiSTer/rtl/fx68k/fx68kAlu.sv]

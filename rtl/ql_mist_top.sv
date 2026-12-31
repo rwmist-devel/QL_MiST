@@ -252,7 +252,7 @@ wire i2c_ack;
 wire i2c_end;
 `endif
 
-user_io #(
+user_io_sd #(
     .STRLEN($size(CONF_STR)>>3),
     .SD_IMAGES(4),
     .FEATURES(32'h0 | (BIG_OSD << 13) | (HDMI << 14)))
