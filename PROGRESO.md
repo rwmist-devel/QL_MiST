@@ -88,3 +88,18 @@ Organización: rwmist-devel. Submódulos: QL_MiSTer@1844a2a (20260603) y mist-mo
 | Elementos lógicos | 13.831 (56 %) | 13.660 (61 %) | 14.878 (12 %) | 13.769 (9 %) |
 | Bloques de memoria M9K | 26 de 66 | 26 de 66 | 33 de 432 | 26 de 720 |
 | Peor setup / hold | 0,61 / 0,12 ns | 0,25 / 0,12 ns | 0,06 / 0,12 ns | 1,66 / 0,10 ns |
+
+## 2/1/2027: user_io_sd.v, montaje justo antes de la escritura
+- `rtl/user_io_sd.v` pasa a ser el mismo que el de los demás cores (QX10_MiST, 1/1/2027): anula también una escritura pedida
+  en los tres relojes que siguen al montaje de otro disco, antes de que el core pueda saberlo. Es un caso muy improbable.
+- Sin prueba propia de la SD en este repositorio: el módulo está probado en los demás cores (`sim/sd/` de QX10_MiST).
+- `boards/ql.sdc`: la línea de `status` seguía nombrando `user_io` y Quartus no la aplicaba desde el 31/12. Además, `qs_en`, `gc_en`,
+  `ram_*`... llevan dos relojes, porque solo cambian con el ordenador en reset: la MiST no cumplía por ellos (-0,95 ns).
+
+- Compilación (2/1/2027, Quartus 17.0.2; MiST con 13.1.4):
+
+| | MiST | SiDi | SiDi128 | Poseidon |
+|---|---|---|---|---|
+| Elementos lógicos | 13.836 (56 %) | 13.729 (62 %) | 14.925 (13 %) | 13.719 (9 %) |
+| Bloques de memoria M9K | 26 de 66 | 26 de 66 | 33 de 432 | 26 de 720 |
+| Peor setup / hold | 0,98 / 0,09 ns | 1,57 / 0,10 ns | 1,08 / 0,12 ns | 2,05 / 0,07 ns |

@@ -14,7 +14,7 @@ de QL para estas placas tenía disquetera.
 | | Poseidon | SiDi128 | MiST | SiDi |
 |---|---|---|---|---|
 | FPGA | EP4CGX150 | 10CL120 | EP3C25 | EP4CE22 |
-| Elementos lógicos | 13.674 (9 %) | 14.848 (12 %) | 13.765 (56 %) | 13.631 (61 %) |
+| Elementos lógicos | 13.719 (9 %) | 14.925 (13 %) | 13.836 (56 %) | 13.729 (62 %) |
 | Vídeo | VGA 6 bits | VGA 8 bits | VGA 6 bits | VGA 6 bits |
 | Audio | I2S | I2S | sigma-delta | sigma-delta |
 | HDMI | – | sí, con sonido | – | – |

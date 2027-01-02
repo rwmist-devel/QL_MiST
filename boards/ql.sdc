@@ -62,7 +62,12 @@ set_multicycle_path -from $rtc -to $rtc_to -setup -end 3
 set_multicycle_path -from $rtc -to $rtc_to -hold -end 2
 
 # The options of the OSD only change by hand
-set_false_path -from [get_registers {user_io:user_io|status[*]}]
+set_false_path -from [get_registers {user_io_sd:user_io|status[*]}]
+
+# What they choose, memory and cards, is taken only while the computer is in reset
+set setup [get_registers {ql_core:ql_core|ram_128 ql_core:ql_core|ram_512 ql_core:ql_core|ram_768 ql_core:ql_core|ram_4m ql_core:ql_core|gc_en ql_core:ql_core|tc_en ql_core:ql_core|os_en ql_core:ql_core|note_en ql_core:ql_core|qs_en}]
+set_multicycle_path -from $setup -to [get_registers {*}] -setup -end 2
+set_multicycle_path -from $setup -to [get_registers {*}] -hold -end 1
 
 # Pins where timing does not matter
 set_false_path -to [get_ports {VGA_* LED}]

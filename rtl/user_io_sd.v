@@ -174,10 +174,14 @@ reg [SD_IMAGES-1:0] sd_file = 0;  // images with a file
 reg [1:0] sd_req = 0;             // write, read
 reg [1:0] sd_wait = 0;
 reg sd_old = 0;                   // the file has changed since the core asked
+reg [SD_IMAGES-1:0] sd_new = 0, sd_new2 = 0, sd_new3 = 0; // changed in the last clocks
 
 always @(posedge clk_sd) begin : sd_request
 	integer i;
 	for(i = 0; i < SD_IMAGES; i = i + 1) if(img_mounted[i]) sd_file[i] <= |img_size;
+	sd_new3 <= img_mounted;
+	sd_new2 <= img_mounted | sd_new3;
+	sd_new <= img_mounted | sd_new3 | sd_new2;
 
 	if(!(|sd_rd) && !(|sd_wr)) begin
 		sd_req <= 0;
@@ -186,7 +190,7 @@ always @(posedge clk_sd) begin : sd_request
 	end else if(sd_wait == 0 || drive_sel != sd_ask || sd_lba_s != sd_lba) begin
 		sd_req <= 0;
 		sd_wait <= 1;
-		sd_old <= 0;
+		sd_old <= img_mounted[sd_ask] | |(sd_new & ({{(SD_IMAGES-1){1'b0}}, 1'b1} << sd_ask)); // or just before the core could know
 		drive_sel <= sd_ask;
 		sd_lba_s <= sd_lba;
 	end else if(sd_wait != 3) begin

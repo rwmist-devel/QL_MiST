@@ -14,7 +14,7 @@ cores for these boards had floppies.
 | | Poseidon | SiDi128 | MiST | SiDi |
 |---|---|---|---|---|
 | FPGA | EP4CGX150 | 10CL120 | EP3C25 | EP4CE22 |
-| Logic elements | 13,674 (9%) | 14,848 (12%) | 13,765 (56%) | 13,631 (61%) |
+| Logic elements | 13,719 (9%) | 14,925 (13%) | 13,836 (56%) | 13,729 (62%) |
 | Video | 6-bit VGA | 8-bit VGA | 6-bit VGA | 6-bit VGA |
 | Audio | I2S | I2S | sigma-delta | sigma-delta |
 | HDMI | – | yes, with sound | – | – |
